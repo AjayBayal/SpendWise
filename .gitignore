@@ -1,0 +1,16 @@
+node_modules/
+.expo/
+dist/
+dist-web/
+build/
+coverage/
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p12
+*.pem
+*.log
+
+/design/SpendWise-UI.pdf
