@@ -13,7 +13,7 @@ export type Journal = {
   originalId?: string; method?: PaymentMethod; otherMethod?: string;
 };
 export const isAsset = (type: AccountType) => type === 'bank' || type === 'cash' || type === 'savings';
-const isLiability = (type: AccountType) => type === 'credit_card' || type === 'pay_later';
+export const isLiability = (type: AccountType) => type === 'credit_card' || type === 'pay_later';
 
 export function isCompatible(type: AccountType, method: PaymentMethod, other = '') {
   switch (method) {

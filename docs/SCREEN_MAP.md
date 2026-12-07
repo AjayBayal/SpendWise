@@ -40,6 +40,10 @@
 Use Home, Activity, Add, Bills and More. Add is a shared sheet action, and Accounts is reachable from Home and More. Shared add action opens selection sheet for expense/income/transfer. Onboarding/login outside main group; details/forms on stack, preserve back behavior and filters. Use route parameters only for stable IDs, not financial payloads or secrets. Invalid ID leads to recoverable not-found screen. Provide access to every screen via visible control; no orphan route.
 
 ## Additional states (not extra reference screens)
+
+### Phase 2A reference decisions
+
+All eight Phase 2A stems were checked in both theme folders. Activity shows a running balance after an account is selected. Expense and income require a separate account selector. Account type determines the icon, and account colour is selectable. Transaction details use a logical void and linked refund confirmation. Receipt attachments, bill summaries and budget allowance calculations are outside this increment. Forms and details use the existing navigation stack with a back action. Dashboard and activity retain the shared bottom bar.
 Account/category selectors; add/edit budget, subscription and goal forms; repayment and refund confirmation; export preview; bill manual entry/payment allocation; conflicts and offline status; empty/error/loading/skeleton states. May use sheets or routes as appropriate; derive from shared visual system. Mock interactions should mutate coherent in-memory fixture data, not navigate to dead ends. Do not claim live provider connection or actual export if unavailable.
 
 ## Verification worksheet

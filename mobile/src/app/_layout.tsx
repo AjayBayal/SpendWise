@@ -28,8 +28,12 @@ export default function RootLayout() {
       <Stack.Protected guard={active}>
         <Stack.Screen name="(main)" options={{ headerShown: false }} />
         <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
+        <Stack.Screen name="accounts/new" options={{ title: 'Financial account' }} />
+        <Stack.Screen name="accounts/transfer" options={{ title: 'Internal fund transfer' }} />
+        <Stack.Screen name="transactions/new-expense" options={{ title: 'New expense' }} />
+        <Stack.Screen name="transactions/new-income" options={{ title: 'Add income' }} />
+        <Stack.Screen name="transactions/[id]" options={{ title: 'Transaction details' }} />
         <Stack.Screen name="settings/appearance" options={{ title: 'Appearance and theme' }} />
-        <Stack.Screen name="add-preview" options={{ title: 'Add', presentation: 'modal' }} />
       </Stack.Protected>
     </Stack>
   </>;

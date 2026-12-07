@@ -9,6 +9,7 @@
     "icon": "./assets/brand/launcher.png",
     "android": {
       "package": "com.spendwise.app",
+      "softwareKeyboardLayoutMode": "resize",
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/adaptive-foreground.png",
         "backgroundColor": "#0B1120"

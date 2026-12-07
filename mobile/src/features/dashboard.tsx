@@ -1,54 +1,56 @@
 import { useRouter } from 'expo-router';
-import { Wallet } from 'lucide-react-native';
-import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { ArrowDownLeft, ArrowUpRight, Banknote, CalendarDays, CircleUserRound, Settings, Wallet } from 'lucide-react-native';
+import { Pressable, View } from 'react-native';
+import { ActionRow, Amount } from '../components/finance-ui';
 import { Button, Card, Label, Screen, StateCard } from '../components/ui';
-import { formatPaise } from '../domain/money';
-import { finance, type FinanceRepository } from '../repositories/fixtures';
 import { useTheme } from '../theme/theme';
+import { EntryRow } from './core/entry-row';
+import { monthLabel, period, useFinance } from './core/shared';
 
-type Preview = { totals: Awaited<ReturnType<FinanceRepository['dashboard']>>;
-  recent: Awaited<ReturnType<FinanceRepository['listActivity']>> };
-export function DashboardScreen({ repository = finance }: { repository?: FinanceRepository }) {
+export function DashboardScreen() {
   const router = useRouter();
+  const snapshot = useFinance();
   const { colors } = useTheme();
-  const [preview, setPreview] = useState<Preview | 'error' | null>(null);
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let active = true;
-    Promise.all([repository.dashboard(), repository.listActivity()]).then(
-      ([totals, recent]) => { if (active) setPreview({ totals, recent }); },
-      () => { if (active) setPreview('error'); },
-    );
-    return () => { active = false; };
-  }, [attempt, repository]);
-
+  const summary = period(snapshot);
+  const recent = snapshot.active.filter(entry => entry.kind !== 'opening').slice(0, 3);
   return <Screen>
-    <Label variant="title">Good morning, Aanya</Label>
-    <Label variant="muted">Demo · Fictional data</Label>
-    {preview === null && <StateCard title="Loading dashboard" detail="Preparing the demo ledger." />}
-    {preview === 'error' && <>
-      <StateCard title="Dashboard unavailable" detail="The demo ledger could not be loaded." />
-      <Button label="Try again" onPress={() => { setPreview(null); setAttempt(attempt + 1); }} />
-    </>}
-    {preview && preview !== 'error' && <>
-      <Card tinted>
-        <View style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-          <Wallet size={20} color={colors.action} /><Label>Total balance</Label>
-        </View>
-        <Text style={{ fontSize: 32, lineHeight: 40, fontWeight: '600', color: colors.text }}>{formatPaise(preview.totals.total)}</Text>
-        <Label variant="muted">Net worth {formatPaise(preview.totals.netWorth)}</Label>
-        <Button secondary label="View accounts" onPress={() => router.push('/accounts')} />
-      </Card>
-      <Card>
-        <Label variant="section">Demo period</Label>
-        <Label>Income {formatPaise(preview.totals.income)}</Label>
-        <Label>Net expenses {formatPaise(preview.totals.expense)}</Label>
-      </Card>
-      <Label variant="section">Recent activity</Label>
-      {preview.recent.length ? <Card>{preview.recent.slice(0, 3).map(entry => (
-        <Label key={entry.id}>{entry.description}</Label>
-      ))}</Card> : <StateCard title="No recent activity" detail="Activity will appear here when the ledger has entries." />}
-    </>}
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+      <CircleUserRound size={24} color={colors.action} />
+      <View style={{ flex: 1 }}><Label variant="title">Good morning, Aanya</Label><Label variant="muted">Fictional data</Label></View>
+      <Pressable accessibilityRole="button" accessibilityLabel="Appearance settings" onPress={() => router.push('/settings/appearance')}
+        style={{ width: 48, minHeight: 48, alignItems: 'center', justifyContent: 'center' }}>
+        <Settings size={20} color={colors.text} />
+      </Pressable>
+    </View>
+    <Card tinted>
+      <View style={{ flexDirection: 'row', gap: 12, alignItems: 'center' }}>
+        <View style={{ flex: 1 }}><Label variant="muted">Total balance</Label><Amount paise={snapshot.totals.total} large />
+          <Label variant="muted">Net worth</Label><Amount paise={snapshot.totals.netWorth} /></View>
+        <View style={{ borderRadius: 44, padding: 14, backgroundColor: colors.surface }}><Wallet size={38} color={colors.action} /></View>
+      </View>
+      <ActionRow label="View accounts" onPress={() => router.push('/accounts')} />
+    </Card>
+    <View style={{ gap: 8 }}>
+      <Label variant="muted">{monthLabel(summary.month)} · Asia/Kolkata</Label>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <View style={{ flex: 1 }}><Card><ArrowDownLeft size={20} color={colors.income} /><Label variant="muted">Income</Label><Amount paise={summary.income} tone="income" /></Card></View>
+        <View style={{ flex: 1 }}><Card><ArrowUpRight size={20} color={colors.expense} /><Label variant="muted">Net expenses</Label><Amount paise={summary.expense} tone="expense" /></Card></View>
+      </View>
+    </View>
+    <Card tinted>
+      <View style={{ flexDirection: 'row', gap: 10, alignItems: 'center' }}><Banknote size={20} color={colors.action} />
+        <View style={{ flex: 1 }}><Label>Daily allowance</Label><Label variant="muted">Available when a monthly budget is set in Phase 2C.</Label></View>
+      </View>
+    </Card>
+    <View style={{ gap: 8 }}><Label variant="section">Upcoming bills</Label>
+      <Card><ActionRow label="Open Bills" detail="Bill tracking is planned for Phase 2B." icon={<CalendarDays size={18} color={colors.action} />}
+        onPress={() => router.navigate('/bills')} /></Card>
+    </View>
+    <View style={{ gap: 8 }}><Label variant="section">Recent activity</Label>
+      {recent.length ? <Card>{recent.map(entry => <EntryRow key={entry.id} entry={entry} snapshot={snapshot}
+        onPress={() => router.push({ pathname: '/transactions/[id]', params: { id: entry.id } })} />)}</Card>
+        : <StateCard title="No recent activity" detail="Use Add to record an income, expense or transfer." />}
+      <Button label="View all activity" secondary onPress={() => router.navigate('/transactions')} />
+    </View>
   </Screen>;
 }

@@ -19,6 +19,11 @@ export function sumPaise(values: Iterable<number>): number {
 
 const grouping = new Intl.NumberFormat('en-IN');
 
+export function paiseInput(paise: number): string {
+  const amount = Math.abs(paise);
+  return (paise < 0 ? '-' : '') + Math.floor(amount / 100) + '.' + String(amount % 100).padStart(2, '0');
+}
+
 export function formatPaise(paise: number): string {
   if (!Number.isSafeInteger(paise)) throw new RangeError('Invalid paise amount.');
   const amount = Math.abs(paise);

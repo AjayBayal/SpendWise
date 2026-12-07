@@ -9,6 +9,8 @@ import { useTheme } from '../../theme/theme';
 
 const icons = { Home: House, Activity: ChartNoAxesColumnIncreasing, Add: Plus, Bills: ReceiptText, More: Ellipsis };
 const paths = { Home: '/dashboard', Activity: '/transactions', Bills: '/bills', More: '/more' } as const;
+const addPaths = { 'Add expense': '/transactions/new-expense', 'Add income': '/transactions/new-income',
+  'Transfer funds': '/accounts/transfer' } as const;
 export const unstable_settings = { initialRouteName: 'dashboard' };
 
 export default function MainLayout() {
@@ -61,7 +63,7 @@ export default function MainLayout() {
           <Label variant="section">Add transaction</Label>
           {addItems.map(action => <Button key={action} label={action} secondary onPress={() => {
             setAddOpen(false);
-            router.push({ pathname: '/add-preview', params: { action } });
+            router.push(addPaths[action]);
           }} />)}
           <Button label="Close" onPress={() => setAddOpen(false)} />
         </View>

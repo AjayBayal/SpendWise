@@ -1,12 +1,19 @@
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useTheme } from '../theme/theme';
+import { FormScroll } from './form-scroll';
 
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, form = false }: { children: ReactNode; form?: boolean }) {
   const { colors } = useTheme();
-  return <ScrollView style={{ flex: 1, backgroundColor: colors.background }} contentContainerStyle={styles.screen}>
+  const { bottom } = useSafeAreaInsets();
+  const Scroller = form ? FormScroll : ScrollView;
+  const content = <Scroller style={{ flex: 1, backgroundColor: colors.background }}
+    keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
+    contentContainerStyle={[styles.screen, { paddingBottom: Math.max(32, bottom + 16) }]}>
     {children}
-  </ScrollView>;
+  </Scroller>;
+  return form ? <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>{content}</KeyboardAvoidingView> : content;
 }
 export function Label({ children, variant = 'body' }: { children: ReactNode; variant?: 'title' | 'section' | 'body' | 'muted' }) {
   const { colors } = useTheme();
