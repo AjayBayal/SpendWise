@@ -47,4 +47,8 @@ All eight Phase 2A stems were checked in both theme folders. Activity shows a ru
 Account/category selectors; add/edit budget, subscription and goal forms; repayment and refund confirmation; export preview; bill manual entry/payment allocation; conflicts and offline status; empty/error/loading/skeleton states. May use sheets or routes as appropriate; derive from shared visual system. Mock interactions should mutate coherent in-memory fixture data, not navigate to dead ends. Do not claim live provider connection or actual export if unavailable.
 
 ## Verification worksheet
+
+### Phase 2B reference decisions
+
+Inspected all seven matching light and dark reference pairs. My Bills remains in the existing bottom navigation. Biller editing and bill details open on the existing stack. Credit Cards, Pay Later, Subscriptions and Financial Calendar are accessible from More, with liability shortcuts in Accounts. Forms and confirmation sheets reuse the keyboard-safe scroll container. The demo uses fictional provider names and generic icons. The bill details screen shows recorded payment history and manual billing information. Provider usage charts, live refresh, payment reminders and Autopay are unavailable. Calendar entries label planned obligations and posted transactions separately.
 For every stem, record actual light/dark file presence, image dimensions, inspected visual notes, route, component status, both-theme review, interaction test and any discrepancy. Codex must verify all 62 files plus brand assets and PDF before phase 1; report missing/duplicate/mislabeled files instead of guessing or modifying originals. Compare PDF page order by content, not numeric filename. Update this map with observed evidence before coding feature groups.

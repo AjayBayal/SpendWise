@@ -35,6 +35,8 @@ Tests follow implementation phases. No actual app tests have been run yet. Choos
 - Run typecheck, lint, dependency compatibility, domain and fixture tests, and audit declared Android permissions. Record device limitations when applicable.
 
 ## Phase 2 frontend completion gate
+
+Phase 2A checkpoint `b8ce069` was approved by the user after physical Android testing. The user reported 31 of 31 checks passing, including keyboard handling, transaction voiding and duplicate submission prevention. The Phase 2B baseline rerun passed all 20 automated tests.
 - Every 31 route types reachable; every visible action works or clearly marked demo/unavailable.
 - Both explicit themes and system theme reviewed against references; no duplicate screen implementations.
 - Forms reject invalid amounts and require Other description; method/account distinct; all six methods available.

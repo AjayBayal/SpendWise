@@ -45,6 +45,8 @@ export function AccountsScreen() {
     {!snapshot.accounts.length && <StateCard title="No accounts yet" detail="Add an account to start recording activity." />}
     <Card><ActionRow label="Add account" icon={<Plus size={18} color={colors.action} />} onPress={() => router.push('/accounts/new')} /></Card>
     <Card><ActionRow label="Transfer funds" icon={<ArrowLeftRight size={18} color={colors.action} />} onPress={() => router.push('/accounts/transfer')} /></Card>
+    <Card><ActionRow label="Credit cards" onPress={() => router.push('/accounts/credit-cards')} />
+      <ActionRow label="Pay Later" onPress={() => router.push('/accounts/pay-later')} /></Card>
     {selected && <Sheet title={confirm ? selected.archived ? 'Restore account?' : 'Archive account?' : selected.name}
       onClose={() => { if (!mutation.busy) close(); }}>
       {confirm ? <>
@@ -68,13 +70,14 @@ export function AccountsScreen() {
 }
 
 export function AccountFormScreen() {
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const { edit, type } = useLocalSearchParams<{ edit?: string; type?: string }>();
   const snapshot = useFinance();
   const account = snapshot.accounts.find(account => account.id === edit);
   if (edit && !account) return <Screen><StateCard title="Account unavailable" detail="Return to Accounts and choose another account." /></Screen>;
-  return <AccountForm key={account?.id ?? 'new'} account={account} />;
+  const initial = accountTypes.find(value => value === type);
+  return <AccountForm key={account?.id ?? initial ?? 'new'} account={account} initial={initial} />;
 }
-function AccountForm({ account }: { account?: TrackedAccount }) {
+function AccountForm({ account, initial }: { account?: TrackedAccount; initial?: UserAccountType }) {
   const { colors } = useTheme();
   const finish = useFinish();
   const mutation = useMutation();
@@ -82,7 +85,7 @@ function AccountForm({ account }: { account?: TrackedAccount }) {
   const openingId = useRecordId();
   const [openingDate] = useState(today);
   const [base] = useState(account);
-  const [type, setType] = useState<UserAccountType | ''>(base?.type ?? '');
+  const [type, setType] = useState<UserAccountType | ''>(base?.type ?? initial ?? '');
   const [fields, setFields] = useState<AccountDraft>(base ?? defaultFields);
   const [opening, setOpening] = useState('');
   function save() {

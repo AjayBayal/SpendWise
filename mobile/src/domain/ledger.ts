@@ -50,8 +50,8 @@ export function projectLedger(accounts: readonly Account[], journals: readonly J
     }
   }
   const balances = accounts.map(account => ({
-    ...account, paise: sumPaise(amounts.get(account.id) ?? []) *
-      (isLiability(account.type) || account.type === 'income' ? -1 : 1),
+    ...account, paise: (sumPaise(amounts.get(account.id) ?? []) *
+      (isLiability(account.type) || account.type === 'income' ? -1 : 1)) || 0,
   }));
   return {
     balances,

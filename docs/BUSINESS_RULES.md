@@ -39,3 +39,9 @@ Income, expense, net cash flow and net worth are distinct metrics: cash flow der
 
 ## Worked acceptance scenario
 Start bank ₹5,000 and cash ₹1,000, zero card debt. Record salary ₹10,000 to bank; groceries ₹500 cash; card purchase ₹800; card repayment ₹300 bank; bank-to-cash transfer ₹400; card refund ₹100. Expected bank ₹14,300, cash ₹900, card liability ₹400, net worth ₹14,800, income ₹10,000, net expense ₹1,200. Opening net worth ₹6,000 + income ₹10,000 − expenses ₹1,200 = ₹14,800. Replaying any operation must not change totals.
+### Phase 2B manual obligations
+
+- Allocations retain their original requested amount and journal link for audit. Effective payment follows the current active journal amount net of active refunds, in allocation order, and is bounded by the original allocation. Voiding a payment releases its coverage. New allocations cannot exceed either the bill remainder or available transaction amount.
+- Utility bills use expenses. Credit and Pay Later bills require a linked liability account and accept repayments to that account. Repayments are capped at current positive liability. A manual due item reduces only when a repayment is explicitly assigned to it. Statement minimums are informational.
+- Subscription schedules use a fixed first renewal and month interval. A confirmed charge identifies one occurrence by subscription and date. A void or full refund reopens the occurrence. Partial refunds reduce its recorded coverage. Changing a schedule preserves prior payment links.
+- Provider data, statements and installment terms are manual or fictional. Provider-specific fees, automatic assignment of card repayments to statements, and provider reconciliation remain undecided and are outside the demo.

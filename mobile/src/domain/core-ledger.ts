@@ -1,5 +1,6 @@
 import { isAsset, isCompatible, isLiability, methods, reportingDate, type Account, type AccountType, type Category, type Journal, type PaymentMethod } from './ledger';
 import { sumPaise } from './money';
+import type { ObligationCommand } from './obligations';
 
 export const accountTypes = ['bank', 'cash', 'savings', 'credit_card', 'pay_later'] as const;
 export type UserAccountType = typeof accountTypes[number];
@@ -19,7 +20,8 @@ export type FinanceCommand =
   | { kind: 'edit'; id: string; revision: number; draft: TransactionDraft | (TransferDraft & { kind: 'transfer' }) }
   | { kind: 'void'; id: string; revision: number }
   | { kind: 'refund'; id: string; originalId: string; revision: number; amount: number; occurredAt: string; destinationId?: string; confirmAlternate?: boolean }
-  | { kind: 'transfer'; id: string; draft: TransferDraft };
+  | { kind: 'transfer' | 'repayment'; id: string; draft: TransferDraft }
+  | ObligationCommand;
 
 export class FinanceError extends Error {
   constructor(readonly code: 'validation' | 'conflict' | 'missing', message: string, readonly field?: string) {
@@ -123,6 +125,16 @@ export function openingEntry(id: string, account: TrackedAccount, amount: number
     id, kind: 'opening', occurredAt, description: 'Opening balance · ' + account.name, revision: 1, status: 'active',
     postings: [{ accountId: account.id, paise: signed }, { accountId: 'equity', paise: -signed }],
   };
+}
+
+export function repayment(id: string, draft: TransferDraft, accounts: readonly TrackedAccount[], outstanding: number): LedgerEntry {
+  const fields = textFields(draft);
+  const from = accountFor(accounts, draft.from);
+  const to = accountFor(accounts, draft.to);
+  requireValid(isAsset(from.type) && isLiability(to.type), 'Repayments require an asset account and a liability account.');
+  requireValid(draft.amount <= outstanding, 'The repayment exceeds the outstanding liability.', 'amount');
+  return { id, kind: 'repayment', ...fields, description: fields.description || 'Liability repayment', revision: 1,
+    status: 'active', postings: [{ accountId: to.id, paise: draft.amount }, { accountId: from.id, paise: -draft.amount }] };
 }
 
 export function activeRefunds(entries: readonly LedgerEntry[], originalId: string) {

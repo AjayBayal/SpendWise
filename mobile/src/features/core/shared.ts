@@ -22,7 +22,7 @@ export function useFinance() { return useSyncExternalStore(finance.subscribe, fi
 
 export function useFinish() {
   const router = useRouter();
-  return (fallback: '/transactions' | '/accounts' | '/dashboard') => {
+  return (fallback: '/transactions' | '/accounts' | '/dashboard' | '/bills') => {
     if (router.canGoBack()) router.back();
     else router.replace(fallback);
   };

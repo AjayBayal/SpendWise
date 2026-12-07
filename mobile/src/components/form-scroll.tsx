@@ -1,5 +1,6 @@
 import { useRef, type ComponentRef } from 'react';
 import { Platform, ScrollView, TextInput, type LayoutChangeEvent, type ScrollViewProps } from 'react-native';
+import { focusedScrollOffset } from './form-scroll-position';
 
 export function FormScroll({ onLayout, ...props }: ScrollViewProps) {
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
@@ -20,10 +21,8 @@ export function FormScroll({ onLayout, ...props }: ScrollViewProps) {
     if (!view || !input || !content) return;
     input.measureLayout(content, (_x, y, _width, inputHeight) => {
       if (TextInput.State.currentlyFocusedInput() !== input || height.current !== nextHeight) return;
-      const bottom = y + inputHeight + 12;
-      if (bottom > offset.current + nextHeight) {
-        view.scrollTo({ y: Math.max(0, Math.min(y, bottom - nextHeight)), animated: false });
-      }
+      const nextOffset = focusedScrollOffset(y, inputHeight, nextHeight, offset.current);
+      if (nextOffset !== undefined) view.scrollTo({ y: nextOffset, animated: false });
     });
   }
 

@@ -1,10 +1,11 @@
 import {
   accountFields, accountRuns, accountTypes, activeRefunds, compareEntries, FinanceError,
-  financialPostings, journalAmount, journalCategory, monthTotals, openingEntry, refundEntry, transaction, transfer, validateInstant,
+  financialPostings, journalAmount, journalCategory, monthTotals, openingEntry, refundEntry, repayment, transaction, transfer, validateInstant,
   type FinanceCommand, type LedgerEntry, type TrackedAccount,
 } from '../domain/core-ledger';
 import { isLiability, projectLedger, type Account, type Category } from '../domain/ledger';
 import { sumPaise } from '../domain/money';
+import { changeObligations, emptyObligations, type ObligationData } from '../domain/obligations';
 
 const systemAccounts: readonly Account[] = [
   { id: 'income', type: 'income', name: 'Income', included: false },
@@ -20,6 +21,7 @@ export type FinanceSnapshot = {
   readonly totals: Readonly<Totals>;
   readonly months: ReturnType<typeof monthTotals>;
   readonly running: ReturnType<typeof accountRuns>;
+  readonly obligations: ObligationData;
 };
 type Result = Readonly<{ id: string; revision: number }>;
 export interface FinanceRepository {
@@ -31,7 +33,7 @@ export interface FinanceRepository {
   mutate(key: string, command: FinanceCommand): Promise<Result>;
 }
 
-function buildSnapshot(accounts: readonly TrackedAccount[], journals: readonly LedgerEntry[], categories: readonly Category[]): FinanceSnapshot {
+function buildSnapshot(accounts: readonly TrackedAccount[], journals: readonly LedgerEntry[], categories: readonly Category[], obligations: ObligationData): FinanceSnapshot {
   const lockedAccounts = Object.freeze(accounts.map(account => Object.freeze({ ...account })));
   const lockedEntries = Object.freeze(journals.map(entry => Object.freeze({
     ...entry, postings: Object.freeze(entry.postings.map(posting => Object.freeze({ ...posting }))),
@@ -39,10 +41,22 @@ function buildSnapshot(accounts: readonly TrackedAccount[], journals: readonly L
   const active = Object.freeze(lockedEntries.filter(entry => entry.status === 'active'));
   const running = accountRuns(lockedAccounts, active);
   const totals = projectLedger([...lockedAccounts, ...systemAccounts], [...active].reverse());
+  for (const type of ['credit_card', 'pay_later']) {
+    sumPaise(totals.balances.filter(account => account.type === type).map(account => Math.max(0, account.paise)));
+  }
   totals.balances.forEach(Object.freeze);
   Object.freeze(totals.balances);
   return Object.freeze({ accounts: lockedAccounts, entries: lockedEntries, categories, active, totals: Object.freeze(totals), running,
-    months: monthTotals([...active].reverse()) });
+    months: monthTotals([...active].reverse()), obligations });
+}
+
+function lockRows<T extends object>(rows: readonly T[]) {
+  return Object.isFrozen(rows) ? rows : Object.freeze(rows.map(row => Object.freeze({ ...row })));
+}
+function lockObligations(data: ObligationData): ObligationData {
+  return Object.freeze({ billers: lockRows(data.billers), bills: lockRows(data.bills), dues: lockRows(data.dues),
+    limits: lockRows(data.limits), subscriptions: lockRows(data.subscriptions), events: lockRows(data.events),
+    allocations: lockRows(data.allocations) });
 }
 
 function fingerprint(value: unknown): string {
@@ -63,9 +77,10 @@ function checkRevision(value: { revision: number } | undefined, expected: number
   }
 }
 
-export function createFinanceRepository(seedAccounts: readonly TrackedAccount[], seedEntries: readonly LedgerEntry[], seedCategories: readonly Category[]): FinanceRepository {
+export function createFinanceRepository(seedAccounts: readonly TrackedAccount[], seedEntries: readonly LedgerEntry[], seedCategories: readonly Category[],
+  seedObligations: ObligationData = emptyObligations): FinanceRepository {
   const categories = Object.freeze(seedCategories.map(category => Object.freeze({ ...category })));
-  let snapshot = buildSnapshot(seedAccounts, seedEntries, categories);
+  let snapshot = buildSnapshot(seedAccounts, seedEntries, categories, lockObligations(seedObligations));
   const listeners = new Set<() => void>();
   const requests = new Map<string, { fingerprint: string; result: Result }>();
   const entryHistory = new Map<string, readonly LedgerEntry[]>();
@@ -87,6 +102,7 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
 
       let accounts = [...snapshot.accounts];
       let entries = [...snapshot.entries];
+      let obligations = snapshot.obligations;
       const previousEntries: LedgerEntry[] = [];
       const findEntry = (id: string) => entries.find(entry => entry.id === id);
       function createEntry(entry: LedgerEntry) {
@@ -103,6 +119,7 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
         return entry!;
       }
       let revision = 1;
+      const balance = (id: string) => snapshot.totals.balances.find(account => account.id === id)?.paise ?? 0;
       switch (command.kind) {
         case 'account-create': {
           if (accounts.some(account => account.id === command.id) || systemAccounts.some(account => account.id === command.id)) {
@@ -135,6 +152,9 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
           break;
         case 'transfer':
           createEntry(transfer(command.id, command.draft, accounts));
+          break;
+        case 'repayment':
+          createEntry(repayment(command.id, command.draft, accounts, balance(command.draft.to)));
           break;
         case 'edit': {
           const old = activeEntry(command.id, command.revision);
@@ -181,10 +201,20 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
           replaceEntry(original, { ...original, revision: original.revision + 1 });
           break;
         }
+        default: {
+          const changed = changeObligations(obligations, command, entries, accounts, categories, payment => {
+            const entry = 'expense' in payment ? transaction(command.id, payment.expense, accounts, categories)
+              : repayment(command.id, payment.repayment, accounts, balance(payment.repayment.to));
+            createEntry(entry);
+            return entry;
+          });
+          obligations = lockObligations(changed.data);
+          revision = changed.revision;
+        }
       }
       let next: FinanceSnapshot;
       try {
-        next = buildSnapshot(accounts, entries, categories);
+        next = buildSnapshot(accounts, entries, categories, obligations);
       } catch (error) {
         if (error instanceof RangeError) throw new FinanceError('validation', 'This change would exceed the supported balance range.', 'amount');
         throw error;

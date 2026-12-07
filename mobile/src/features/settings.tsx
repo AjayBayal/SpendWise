@@ -52,6 +52,10 @@ export function MoreScreen() {
     <Label variant="title">More &amp; Settings</Label>
     <Card>
       <Button secondary label="Account management" onPress={() => router.push('/accounts')} />
+      <Button secondary label="Credit cards" onPress={() => router.push('/accounts/credit-cards')} />
+      <Button secondary label="Pay Later" onPress={() => router.push('/accounts/pay-later')} />
+      <Button secondary label="Subscriptions" onPress={() => router.push('/subscriptions')} />
+      <Button secondary label="Financial calendar" onPress={() => router.push('/calendar')} />
       <Button secondary label="Appearance and theme" onPress={() => router.push('/settings/appearance')} />
     </Card>
   </Screen>;

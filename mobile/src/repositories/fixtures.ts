@@ -1,6 +1,7 @@
 import { type Account, type Category, type Journal } from '../domain/ledger';
 import { accountTypes, type LedgerEntry, type TrackedAccount, type UserAccountType } from '../domain/core-ledger';
 import { createFinanceRepository } from './finance';
+import { emptyObligations, type ObligationData } from '../domain/obligations';
 
 const accounts: readonly (Account & { provider?: string; lastFour?: string })[] = [
   { id: 'bank', name: 'Salary Bank', provider: 'Demo Bank', lastFour: '1234', type: 'bank', included: true },
@@ -49,12 +50,44 @@ const journals = [
 
 
 export type { FinanceRepository } from './finance';
+const demoObligations: ObligationData = {
+  ...emptyObligations,
+  billers: [
+    { id: 'demo-power', revision: 1, name: 'Demo City Power', provider: 'Demo City Utilities', reference: 'DEMO-0836', category: 'Electricity', archived: false },
+    { id: 'demo-broadband', revision: 1, name: 'Demo Fibre', provider: 'Fictional Fibre', reference: 'DEMO-0442', category: 'Broadband', archived: false },
+    { id: 'demo-credit-biller', revision: 1, name: 'Demo card statement', provider: 'Demo Bank', reference: 'DEMO-6201', category: 'Credit card', accountId: 'card', archived: false },
+  ],
+  bills: [
+    { id: 'demo-power-dec', revision: 1, billerId: 'demo-power', period: 'December 2026', due: '2026-12-12', amount: 124000 },
+    { id: 'demo-fibre-dec', revision: 1, billerId: 'demo-broadband', period: 'December 2026', due: '2026-12-15', amount: 89900 },
+  ],
+  limits: [
+    { id: 'card', accountId: 'card', revision: 1, amount: 1000000 },
+    { id: 'demo-pay-later', accountId: 'demo-pay-later', revision: 1, amount: 250000 },
+  ],
+  dues: [
+    { id: 'demo-statement', accountId: 'card', revision: 1, title: 'December card statement', start: '2026-11-09',
+      end: '2026-12-08', due: '2026-12-20', amount: 40000, minimum: 10000 },
+    { id: 'demo-installment', accountId: 'demo-pay-later', revision: 1, title: 'Planned checkout installment',
+      start: '2026-12-07', end: '2026-12-07', due: '2026-12-23', amount: 25000 },
+  ],
+  subscriptions: [
+    { id: 'demo-stream', revision: 1, name: 'Demo Stream', categoryId: 'other-expense', amount: 64900, start: '2026-12-18',
+      interval: 1, accountId: 'card', method: 'Credit Card', status: 'active' },
+    { id: 'demo-cloud', revision: 1, name: 'Demo Cloud Storage', categoryId: 'other-expense', amount: 129900, start: '2026-12-30',
+      interval: 12, accountId: 'bank', method: 'UPI', status: 'active' },
+  ],
+  events: [{ id: 'demo-planned', revision: 1, title: 'Review monthly spending', date: '2026-12-22' }],
+};
+
 export function createDemoFinance() {
   const tracked: TrackedAccount[] = accounts.filter(account => accountTypes.some(type => type === account.type)).map(account => ({
     ...account, type: account.type as UserAccountType, provider: account.provider ?? '', lastFour: account.lastFour ?? '',
     archived: false, revision: 1, color: account.type === 'credit_card' ? 'purple' : 'teal',
   }));
+  tracked.push({ id: 'demo-pay-later', name: 'Demo Pay Later', type: 'pay_later', provider: 'Fictional Checkout',
+    lastFour: '', archived: false, revision: 1, color: 'blue', included: false });
   const entries: LedgerEntry[] = journals.map(journal => ({ ...journal, status: 'active', revision: 1 }));
-  return createFinanceRepository(tracked, entries, Object.values(categories));
+  return createFinanceRepository(tracked, entries, Object.values(categories), demoObligations);
 }
 export const finance = createDemoFinance();
