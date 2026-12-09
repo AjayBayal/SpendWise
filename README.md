@@ -1,24 +1,25 @@
 # SpendWise
 
-Android-first personal expense tracker. The Phase 1 Expo and TypeScript demo runs against fictional in-memory data. Offline SQLite, Django REST and Neon PostgreSQL follow the frontend milestones. Optional consent-based AI, voice, Gmail and authorized bill integrations follow separate approval. No SMS access.
+SpendWise is an Android-first personal expense tracker. The Expo and TypeScript demo uses fictional in-memory data. The approved roadmap places SQLite after the frontend, then Django REST with Neon PostgreSQL, sync, and optional consent-based AI, voice, Gmail and authorized bill integrations. SMS access is prohibited.
 
 ## Repository layout
+
 ```text
 SpendWise/
   AGENTS.md
   README.md
-  docs/                    # ten planning specifications
-  design/                  # existing user assets, not included in planning ZIP
+  docs/                    # specifications, roadmap, testing strategy and backlog
+  design/
     light/                 # 31 PNG references
     dark/                  # 31 matching PNG references
-    brand/                 # logo-light.png, logo-dark.png, app-icon.png, splash-logo.png
-    SpendWise-UI.pdf
-  mobile/                  # phase 1 Expo frontend
-  backend/                 # phase 4, not yet required
+    brand/                 # four original brand assets
+    SpendWise-UI.pdf       # supplementary visual reference
+  mobile/                  # Expo frontend
 ```
 
-## Run the Phase 1 demo on Android (Windows)
-Use Node.js compatible with Expo SDK 58. On the Android phone, install an SDK 58-compatible Expo Go build and connect the phone and PC to the same network.
+## Run the demo on Android (Windows)
+
+Use Node.js compatible with the project's Expo SDK 58 dependencies. For device testing, install an SDK 58-compatible Expo Go build and connect the phone and PC to the same network.
 
 ```powershell
 cd D:\SpendWise\mobile
@@ -26,12 +27,28 @@ npm.cmd ci
 npm.cmd start
 ```
 
-Scan the terminal QR code in Expo Go and select **Open SpendWise demo**. Go to **More → Appearance and theme** to try Light, Dark and System. Only the appearance preference survives an app reload.
+Scan the terminal QR code in Expo Go and select **Open SpendWise demo**. Open **More → Appearance and theme** to try Light, Dark and System. Only the appearance preference survives an app reload.
 
-From `mobile/`, run `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd test`, and `npx.cmd expo install --check`. The approval gates are in the development roadmap.
+## Verify a development phase
 
-## Core capabilities
-Income/expense tracking, accounts and transfers, credit and pay-later liabilities, bills, subscriptions, calendar, analytics, budgets, daily limit, savings, reports, appearance, optional assisted input and connected services. INR integer paise. Six payment methods: Cash, UPI, Credit Card, Debit Card, Pay Later, Other (custom text). No real money movement. Frontend demo uses fictional fixtures only; offline real data after phase 3 security gates.
+From `mobile/`, run these commands and record their actual results, including financial reconciliation from the test suite.
 
-## Status and open decisions
-Planning documents are drafts for user review. Actual local assets and package compatibility must be verified. Provider API access, Gmail scopes/approval, hosting costs, encryption, auth implementation, notification service and AI/speech vendor not confirmed. No claims of production readiness, free external services or legal compliance. See DEVELOPMENT_ROADMAP.md for approval gates.
+```powershell
+npm.cmd test
+npm.cmd run typecheck
+npm.cmd run lint
+npx.cmd --no-install expo install --check
+```
+
+Resolve blocking implementation errors and critical financial, security or architectural defects before advancing. Review each technically verified phase and obtain user approval for the next phase and any stable Git checkpoint. Run comprehensive manual Android acceptance by component after development and integrations in the approved release scope are complete. Track pending checks and defects in the backlog. [Development roadmap](docs/DEVELOPMENT_ROADMAP.md) · [Testing strategy](docs/TESTING_STRATEGY.md) · [Testing backlog](docs/TESTING_BACKLOG.md)
+
+## Current status
+
+| Status | Phase 2B, reviewed 9 December 2026 |
+|---|---|
+| Implementation complete | Mock bills, biller setup and details, credit cards, Pay Later, subscriptions and financial calendar are present. |
+| Automated verification complete | All 38 tests, TypeScript, Expo SDK 58 compatibility, all 20 Expo Doctor checks, and Android and web exports passed. Lint exited successfully with one generated-file warning. The billing-period duplicate is fixed. |
+| Manual acceptance pending | Android interaction and visual checks are in the testing backlog. |
+| Fully approved | Pending. Phase 2C requires explicit authorization. |
+
+The demo records fictional income, expenses, transfers and obligations in integer paise and supports Cash, UPI, Credit Card, Debit Card, Pay Later and Other with custom text. No real money moves. Analytics, budgets, daily limit, savings and prediction are planned for Phase 2C. Provider access, OAuth approvals, hosting costs and security implementation remain subject to later verification.

@@ -5,7 +5,7 @@ import {
 } from '../domain/core-ledger';
 import { isLiability, projectLedger, type Account, type Category } from '../domain/ledger';
 import { sumPaise } from '../domain/money';
-import { changeObligations, emptyObligations, type ObligationData } from '../domain/obligations';
+import { canonicalBillingPeriod, changeObligations, emptyObligations, normalizeBillDraft, type ObligationData } from '../domain/obligations';
 
 const systemAccounts: readonly Account[] = [
   { id: 'income', type: 'income', name: 'Income', included: false },
@@ -80,7 +80,8 @@ function checkRevision(value: { revision: number } | undefined, expected: number
 export function createFinanceRepository(seedAccounts: readonly TrackedAccount[], seedEntries: readonly LedgerEntry[], seedCategories: readonly Category[],
   seedObligations: ObligationData = emptyObligations): FinanceRepository {
   const categories = Object.freeze(seedCategories.map(category => Object.freeze({ ...category })));
-  let snapshot = buildSnapshot(seedAccounts, seedEntries, categories, lockObligations(seedObligations));
+  const bills = seedObligations.bills.map(bill => ({ ...bill, period: canonicalBillingPeriod(bill.period) ?? bill.period }));
+  let snapshot = buildSnapshot(seedAccounts, seedEntries, categories, lockObligations({ ...seedObligations, bills }));
   const listeners = new Set<() => void>();
   const requests = new Map<string, { fingerprint: string; result: Result }>();
   const entryHistory = new Map<string, readonly LedgerEntry[]>();
@@ -93,6 +94,7 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
     async dashboard() { return snapshot.totals; },
     async mutate(key, command) {
       if (!key.trim()) throw new FinanceError('validation', 'A mutation key is required.');
+      if (command.kind === 'bill-create') command = { ...command, draft: normalizeBillDraft(command.draft) };
       const signature = fingerprint(command);
       const cached = requests.get(key);
       if (cached) {

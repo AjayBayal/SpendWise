@@ -6,13 +6,14 @@ import { Pressable, View } from 'react-native';
 import { ActionRow, Amount, DataRow, Field, Picker, Problem, Sheet } from '../../components/finance-ui';
 import { Button, Card, Label, Screen, StateCard } from '../../components/ui';
 import { parsePaise } from '../../domain/money';
-import { billerKinds, coverage, paymentStatus, received, sameTarget, type BillerKind } from '../../domain/obligations';
+import { billerKinds, billNeedsReview, coverage, paymentStatus, received, sameTarget, type BillerKind } from '../../domain/obligations';
 import { useTheme } from '../../theme/theme';
-import { accountChoice, today, useFinance, useFinish, useMutation, useRecordId } from '../core/shared';
+import { accountChoice, monthLabel, today, useFinance, useFinish, useMutation, useRecordId } from '../core/shared';
 import { Editor, PaymentSheet, TransactionLink } from './payment';
 
 const categoryIcons = { Electricity: Zap, Water: Droplet, Gas: Flame, Broadband: Wifi, Mobile: Smartphone,
   'Credit card': CreditCard, 'Pay Later': Wallet, Other: ReceiptText };
+const periodLabel = (period: string) => /^\d{4}-(0[1-9]|1[0-2])$/.test(period) ? monthLabel(period) : period;
 
 export function BillsScreen() {
   const router = useRouter();
@@ -25,22 +26,22 @@ export function BillsScreen() {
   const bills = data.bills.map(bill => {
     const biller = data.billers.find(b => b.id === bill.billerId);
     const paid = received(data, entries, { type: 'bill', targetId: bill.id });
-    return { bill, biller, paid, status: paymentStatus(bill.amount, paid, bill.due, today()) };
-  }).filter(row => [row.biller?.name, row.biller?.category, row.biller?.provider, row.bill.period]
+    return { bill, biller, paid, status: paymentStatus(bill.amount, paid, bill.due, today()), needsReview: billNeedsReview(data.bills, bill) };
+  }).filter(row => [row.biller?.name, row.biller?.category, row.biller?.provider, row.bill.period, periodLabel(row.bill.period), row.bill.invoiceId]
     .some(value => value?.toLowerCase().includes(query.trim().toLowerCase())) &&
     (filter === 'All' || (filter === 'Open' && row.paid < row.bill.amount) || row.status === filter ||
       (filter === 'Overdue' && row.paid < row.bill.amount && row.bill.due < today())))
     .sort((a, b) => a.bill.due.localeCompare(b.bill.due));
   return <Screen>
     <Label variant="title">My Bills</Label>
-    <Field label="Search bills" value={query} onChangeText={setQuery} placeholder="Biller, category or billing period" />
+    <Field label="Search bills" value={query} onChangeText={setQuery} placeholder="Biller, billing period or invoice ID" />
     <Picker label="Status" value={filter} onChange={setFilter}
       choices={['Open', 'All', 'Upcoming', 'Due today', 'Overdue', 'Partially paid', 'Paid'].map(value => ({ value, label: value }))} />
-    {bills.map(({ bill, biller, paid, status }) => {
+    {bills.map(({ bill, biller, paid, status, needsReview }) => {
       const Icon = categoryIcons[biller?.category ?? 'Other'];
       return <Card key={bill.id}>
-        <ActionRow label={biller?.name ?? 'Bill'} detail={status + ' · Due ' + bill.due}
-          icon={<Icon size={19} color={colors.action} />} trailing={<Amount paise={paid >= bill.amount ? bill.amount : bill.amount - paid} />}
+        <ActionRow label={biller?.name ?? 'Bill'} detail={(needsReview ? 'Review possible duplicate' : status) + ' · Due ' + bill.due}
+          icon={<Icon size={19} color={colors.action} />} trailing={needsReview ? undefined : <Amount paise={paid >= bill.amount ? bill.amount : bill.amount - paid} />}
           onPress={() => router.push({ pathname: '/bills/[id]', params: { id: bill.id } })} />
       </Card>;
     })}
@@ -66,12 +67,15 @@ function BillEditor({ onClose }: { onClose: () => void }) {
   const [period, setPeriod] = useState(() => today().slice(0, 7));
   const [due, setDue] = useState(today);
   const [amount, setAmount] = useState('');
+  const [invoiceId, setInvoiceId] = useState('');
   return <Editor title="Add manual bill" onClose={onClose} action={id => ({
-    kind: 'bill-create', id, draft: { billerId, period, due, amount: parsePaise(amount) },
+    kind: 'bill-create', id, draft: { billerId, period, due, amount: parsePaise(amount), invoiceId },
   })}>
     <Picker label="Biller" choices={data.billers.filter(b => !b.archived).map(b => ({ value: b.id, label: b.name }))}
       value={billerId} onChange={setBiller} />
-    <Field label="Billing period" value={period} onChangeText={setPeriod} placeholder="YYYY-MM or statement period" maxLength={80} />
+    <Field label="Billing period" value={period} onChangeText={setPeriod} placeholder="YYYY-MM or Month YYYY" maxLength={80} />
+    <Label variant="muted">For statement dates, use YYYY-MM-DD to YYYY-MM-DD.</Label>
+    <Field label="Invoice ID (optional)" value={invoiceId} onChangeText={setInvoiceId} autoCapitalize="none" maxLength={80} />
     <Field label="Due date" value={due} onChangeText={setDue} placeholder="YYYY-MM-DD" maxLength={10} />
     <Field label="Bill amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" maxLength={20} />
   </Editor>;
@@ -153,15 +157,18 @@ export function BillDetailsScreen() {
   if (!bill || !biller) return <Screen><StateCard title="Bill unavailable" detail="Select a bill from My Bills." /></Screen>;
   const target = { type: 'bill', targetId: id } as const;
   const paid = received(data, entries, target);
+  const needsReview = billNeedsReview(data.bills, bill);
   const history = coverage(data, entries).applied.filter(p => sameTarget(p.allocation, target));
   return <Screen>
     <Card><ReceiptText size={24} color={colors.action} /><Label variant="section">{biller.name}</Label>
       <Label variant="muted">{biller.provider} · Customer ••••{biller.reference.slice(-4)}</Label></Card>
     <Card tinted><Label variant="muted">Outstanding amount</Label><Amount large paise={bill.amount - paid} />
       <Label>{paymentStatus(bill.amount, paid, bill.due, today())}{paid < bill.amount && paid > 0 && bill.due < today() ? ' · Overdue' : ''}</Label></Card>
+    {needsReview && <Problem>Review the possible duplicate bill before recording another payment.</Problem>}
     <Card>
       <DataRow label="Bill amount"><Amount paise={bill.amount} /></DataRow>
-      <DataRow label="Billing period"><Label>{bill.period}</Label></DataRow>
+      <DataRow label="Billing period"><Label>{periodLabel(bill.period)}</Label></DataRow>
+      {bill.invoiceId && <DataRow label="Invoice ID"><Label>{bill.invoiceId}</Label></DataRow>}
       <DataRow label="Payment due date"><Label>{bill.due}</Label></DataRow>
       <DataRow label="Recorded payments"><Amount paise={paid} /></DataRow>
     </Card>
@@ -170,8 +177,8 @@ export function BillDetailsScreen() {
       <TransactionLink id={allocation.entryId} title={entries.find(e => e.id === allocation.entryId)?.description ?? 'Payment'}
         amount={amount} detail={amount < allocation.amount ? 'Adjusted after ledger change' : undefined} />
     </Card>) : <Label variant="muted">No payments linked.</Label>}
-    <Button label="Record payment" disabled={paid >= bill.amount} onPress={() => setPayment('new')} />
-    <Button secondary label="Link existing transaction" disabled={paid >= bill.amount} onPress={() => setPayment('link')} />
+    <Button label="Record payment" disabled={needsReview || paid >= bill.amount} onPress={() => setPayment('new')} />
+    <Button secondary label="Link existing transaction" disabled={needsReview || paid >= bill.amount} onPress={() => setPayment('link')} />
     <Label variant="muted">Manual bill. Provider refresh is unavailable.</Label>
     {payment && <PaymentSheet title={'Payment · ' + biller.name.slice(0, 65)} target={target} revision={bill.revision}
       maximum={bill.amount - paid} liabilityId={biller.accountId} existing={payment === 'link'} onClose={() => setPayment(undefined)} />}

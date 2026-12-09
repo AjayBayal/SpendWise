@@ -4,6 +4,7 @@ import test from 'node:test';
 import { focusedScrollOffset } from '../src/components/form-scroll-position';
 import { dateToInstant, type FinanceCommand } from '../src/domain/core-ledger';
 import { calendarEvents, monthDate, nextOccurrence, occurrenceInMonth, paymentStatus, received, type Subscription } from '../src/domain/obligations';
+import { createFinanceRepository } from '../src/repositories/finance';
 import { createDemoFinance } from '../src/repositories/fixtures';
 
 const day = '2026-12-12';
@@ -32,6 +33,122 @@ test('manual bill creation is journal-neutral and validates bill identity and bi
   await assert.rejects(repo.mutate('feb', { kind: 'bill-create', id: 'feb', draft: { ...draft, period: 'February 2027' } }), /active biller/);
   assert.equal(repo.getSnapshot().obligations.bills.find(b => b.id === 'jan')?.amount, draft.amount);
   assert.equal(paymentStatus(50000, 0, '2027-01-15', '2027-01-16'), 'Overdue');
+});
+
+const manualBill = { billerId: 'demo-power', period: '2027-01', due: '2027-02-10', amount: 50000 };
+
+test('equivalent billing periods share one identity, including the legacy December bill', async () => {
+  const repo = createDemoFinance();
+  const before = repo.getSnapshot();
+  assert.equal(before.obligations.bills.find(bill => bill.id === target.targetId)?.period, '2026-12');
+  for (const [index, period] of ['2026-12', 'December 2026', '  dEc   2026  ', '2026-12-01 TO 2026-12-31'].entries()) {
+    await assert.rejects(repo.mutate('period-' + index, { kind: 'bill-create', id: 'period-' + index,
+      draft: { ...manualBill, period, amount: 124001, due: '2026-12-13' } }), /already exists/);
+  }
+  assert.equal(repo.getSnapshot(), before);
+  const events = calendarEvents(before.obligations, before.entries, before.accounts, '2026-12')
+    .filter(event => event.type === 'Bill' && event.title === 'Demo City Power');
+  assert.deepEqual(events.map(event => event.amount), [124000]);
+});
+
+test('different months and distinct statement date ranges are stored canonically', async () => {
+  const repo = createDemoFinance();
+  const before = repo.getSnapshot();
+  const cases = [
+    ['January 2027', '2027-01'],
+    ['2027-02', '2027-02'],
+    [' 2027-01-12  TO  2027-02-11 ', '2027-01-12 to 2027-02-11'],
+    ['2028-02-01 to 2028-02-29', '2028-02'],
+  ];
+  for (const [period, expected] of cases) {
+    await repo.mutate(expected, { kind: 'bill-create', id: expected, draft: { ...manualBill, period } });
+    assert.equal(repo.getSnapshot().obligations.bills.find(bill => bill.id === expected)?.period, expected);
+  }
+  assert.deepEqual(repo.getSnapshot().totals, before.totals);
+});
+
+test('separate billers can use the same period and invoice identifier', async () => {
+  const repo = createDemoFinance();
+  for (const billerId of ['demo-power', 'demo-broadband']) {
+    await repo.mutate(billerId, { kind: 'bill-create', id: billerId,
+      draft: { ...manualBill, billerId, invoiceId: 'INV-001' } });
+  }
+  const { obligations, entries, accounts } = repo.getSnapshot();
+  assert.equal(obligations.bills.filter(bill => bill.period === '2027-01').length, 2);
+  const bills = calendarEvents(obligations, entries, accounts, '2027-02').filter(event => event.type === 'Bill');
+  assert.deepEqual(bills.map(event => event.amount), [50000, 50000]);
+});
+
+test('different invoices can share a billing period while each invoice ID is unique for its biller', async () => {
+  const repo = createDemoFinance();
+  for (const invoiceId of [' INV-001 ', 'INV-002']) {
+    await repo.mutate(invoiceId.trim(), { kind: 'bill-create', id: invoiceId.trim(), draft: { ...manualBill, invoiceId } });
+  }
+  const after = repo.getSnapshot();
+  assert.deepEqual(after.obligations.bills.filter(bill => bill.period === '2027-01').map(bill => bill.invoiceId), ['INV-001', 'INV-002']);
+  await assert.rejects(repo.mutate('same-invoice', { kind: 'bill-create', id: 'same-invoice',
+    draft: { ...manualBill, period: '2027-02', invoiceId: 'INV-001', amount: 1 } }), /already exists/);
+  await assert.rejects(repo.mutate('unknown-invoice', { kind: 'bill-create', id: 'unknown-invoice',
+    draft: manualBill }), /already exists/);
+  await assert.rejects(repo.mutate('legacy-period', { kind: 'bill-create', id: 'legacy-period',
+    draft: { ...manualBill, period: '2026-12', invoiceId: 'INV-003' } }), /already exists/);
+  assert.equal(repo.getSnapshot(), after);
+});
+
+test('invalid and ambiguous periods fail validation without changing bills or balances', async () => {
+  const repo = createDemoFinance();
+  const before = repo.getSnapshot();
+  for (const [index, period] of ['', 'December', '12/26', '2027-1', '2027-00', '2027-13', '0000-12',
+    '2027-02-01 to 2027-02-29', '2027-01-30 to 2027-01-01', '2027-Q1'].entries()) {
+    await assert.rejects(repo.mutate('invalid-' + index, { kind: 'bill-create', id: 'invalid-' + index,
+      draft: { ...manualBill, period } }), { code: 'validation', field: 'period' });
+  }
+  assert.equal(repo.getSnapshot(), before);
+});
+
+test('repeated bill submissions publish once and a changed payload or a stale record ID is rejected', async () => {
+  const repo = createDemoFinance();
+  let published = 0;
+  repo.subscribe(() => { published++; });
+  const command = { kind: 'bill-create', id: 'january', draft: { ...manualBill, invoiceId: 'INV-001' } } as const;
+  const [first, retry, alias] = await Promise.all([
+    repo.mutate('request', command),
+    repo.mutate('request', command),
+    repo.mutate('request', { ...command, draft: { ...command.draft, period: 'January 2027', invoiceId: ' INV-001 ' } }),
+  ]);
+  assert.equal(first, retry);
+  assert.equal(first, alias);
+  await assert.rejects(repo.mutate('request', { ...command, draft: { ...command.draft, amount: 50001 } }), { code: 'conflict' });
+  await assert.rejects(repo.mutate('fresh', { ...command, id: 'duplicate' }), /already exists/);
+  await assert.rejects(repo.mutate('reused-id', { ...command,
+    draft: { ...command.draft, period: '2027-02', invoiceId: 'INV-002' } }), { code: 'conflict' });
+  assert.equal(repo.getSnapshot().obligations.bills.filter(bill => bill.period === '2027-01').length, 1);
+  assert.equal(published, 1);
+});
+
+test('preexisting duplicate bills retain allocations and calendar links while their amounts await review', async () => {
+  const originalRepo = createDemoFinance();
+  await originalRepo.mutate('paid', payment);
+  const original = originalRepo.getSnapshot();
+  const first = original.obligations.bills.find(bill => bill.id === target.targetId)!;
+  const duplicate = { ...first, period: 'December 2026', id: 'preexisting-duplicate' };
+  const repo = createFinanceRepository(original.accounts, original.entries, original.categories, {
+    ...original.obligations, bills: [...original.obligations.bills, duplicate],
+  });
+  const before = repo.getSnapshot();
+  const saved = before.obligations.bills.filter(bill => bill.billerId === first.billerId);
+  assert.deepEqual(saved.map(bill => [bill.id, bill.period, bill.revision]), [
+    [first.id, '2026-12', first.revision], [duplicate.id, '2026-12', duplicate.revision],
+  ]);
+  assert.deepEqual(before.totals, original.totals);
+  assert.deepEqual(before.obligations.allocations, original.obligations.allocations);
+  assert.equal(readPaid(repo), 40000);
+  const events = calendarEvents(before.obligations, before.entries, before.accounts, '2026-12')
+    .filter(event => event.type === 'Bill' && saved.some(bill => bill.id === event.target));
+  assert.equal(events.length, 2);
+  assert.ok(events.every(event => event.amount === undefined && event.title.startsWith('Review possible duplicate')));
+  await assert.rejects(repo.mutate('another-payment', { ...payment, id: 'another-payment' }), /possible duplicate/);
+  assert.equal(repo.getSnapshot(), before);
 });
 
 test('partial and full bill payments, concurrent retry and duplicate allocation reconcile once', async () => {

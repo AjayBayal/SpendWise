@@ -7,7 +7,7 @@ export const billerKinds = ['Electricity', 'Water', 'Gas', 'Broadband', 'Mobile'
 export type BillerKind = typeof billerKinds[number];
 type RecordFields = { id: string; revision: number };
 type BillerFields = { name: string; provider: string; reference: string; category: BillerKind; accountId?: string; archived: boolean };
-type BillFields = { billerId: string; period: string; due: string; amount: number };
+type BillFields = { billerId: string; period: string; due: string; amount: number; invoiceId?: string };
 type SubscriptionFields = { name: string; categoryId: string; amount: number; start: string; interval: number; accountId: string;
   method: PaymentMethod; otherMethod?: string; status: 'active' | 'paused' | 'cancelled' };
 type DueFields = { accountId: string; title: string; start: string; end: string; due: string; amount: number; minimum?: number };
@@ -49,6 +49,58 @@ function text(value: string, label: string) {
   requireRule(result.length > 0 && result.length <= 80, 'Enter ' + label + ' (up to 80 characters).');
   return result;
 }
+
+const monthNames = ['january', 'february', 'march', 'april', 'may', 'june', 'july', 'august', 'september', 'october', 'november', 'december'];
+
+function isPeriodDate(value: string) {
+  const date = new Date(value + 'T00:00:00Z');
+  return !value.startsWith('0000-') && Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
+
+export function canonicalBillingPeriod(input: string): string | undefined {
+  const period = input.trim().toLowerCase();
+  if (/^\d{4}-(0[1-9]|1[0-2])$/.test(period) && !period.startsWith('0000-')) return period;
+
+  const named = /^([a-z]+)[ \t]+(\d{4})$/.exec(period);
+  if (named && named[2] !== '0000') {
+    const month = monthNames.findIndex(name => named[1] === name || named[1] === name.slice(0, 3));
+    if (month >= 0) return named[2] + '-' + String(month + 1).padStart(2, '0');
+  }
+
+  const range = /^(\d{4}-\d{2}-\d{2})[ \t]+to[ \t]+(\d{4}-\d{2}-\d{2})$/.exec(period);
+  if (!range) return undefined;
+  const [, start, end] = range;
+  if (!isPeriodDate(start) || !isPeriodDate(end) || start > end) return undefined;
+  const month = start.slice(0, 7);
+  const monthEnd = new Date(month + '-01T00:00:00Z');
+  monthEnd.setUTCMonth(monthEnd.getUTCMonth() + 1, 0);
+  if (start.endsWith('-01') && end === monthEnd.toISOString().slice(0, 10)) return month;
+  return start + ' to ' + end;
+}
+
+export function normalizeBillDraft(draft: BillFields): BillFields {
+  const period = canonicalBillingPeriod(draft.period);
+  if (!period) throw new FinanceError('validation', 'Enter a billing period as YYYY-MM, Month YYYY or YYYY-MM-DD to YYYY-MM-DD.', 'period');
+  const invoiceId = draft.invoiceId?.trim() || undefined;
+  if (invoiceId && invoiceId.length > 80) throw new FinanceError('validation', 'Use up to 80 characters for the invoice ID.', 'invoiceId');
+  return { ...draft, period, invoiceId };
+}
+
+function sameBillIdentity(a: BillFields, b: BillFields) {
+  if (a.billerId !== b.billerId) return false;
+  const aInvoice = a.invoiceId?.trim();
+  const bInvoice = b.invoiceId?.trim();
+  if (aInvoice && bInvoice) return aInvoice === bInvoice;
+  // When either invoice ID is missing, the period is the available identity.
+  const aPeriod = canonicalBillingPeriod(a.period) ?? a.period.trim().toLowerCase();
+  const bPeriod = canonicalBillingPeriod(b.period) ?? b.period.trim().toLowerCase();
+  return aPeriod === bPeriod;
+}
+
+export function billNeedsReview(bills: readonly Bill[], bill: Bill) {
+  return bills.some(other => other.id !== bill.id && sameBillIdentity(bill, other));
+}
+
 export function dueAccount(data: ObligationData, target: PaymentTarget) {
   if (target.type === 'due') return data.dues.find(value => value.id === target.targetId)?.accountId;
   if (target.type !== 'bill') return undefined;
@@ -157,13 +209,12 @@ export function changeObligations(data: ObligationData, command: ObligationComma
       return { data: { ...data, billers: save(data.billers, draft, command.revision) }, revision };
     }
     case 'bill-create': {
-      const { draft } = command;
+      const draft = normalizeBillDraft(command.draft);
       positivePaise(draft.amount);
       dateToInstant(draft.due);
-      const period = text(draft.period, 'a billing period');
       requireRule(data.billers.some(b => b.id === draft.billerId && !b.archived), 'Choose an active biller.');
-      requireRule(!data.bills.some(b => b.billerId === draft.billerId && b.period.toLowerCase() === period.toLowerCase()), 'A bill already exists for this period.');
-      return { data: { ...data, bills: save(data.bills, { ...draft, period }) }, revision };
+      requireRule(!data.bills.some(b => sameBillIdentity(b, draft)), 'A bill already exists for this billing period or invoice.');
+      return { data: { ...data, bills: save(data.bills, draft) }, revision };
     }
     case 'subscription-save': {
       const { draft } = command;
@@ -214,6 +265,9 @@ export function changeObligations(data: ObligationData, command: ObligationComma
       positivePaise(amount);
       const record = targetRecord(data, target);
       if (!record || record.revision !== command.revision) throw new FinanceError('conflict', 'This obligation changed. Reopen it and try again.');
+      if ('billerId' in record) {
+        requireRule(!billNeedsReview(data.bills, record), 'Review the possible duplicate bill before recording another payment.');
+      }
       const paid = received(data, entries, target);
       requireRule(amount <= record.amount - paid, 'The payment exceeds the outstanding amount.');
       if (target.type === 'subscription') {
@@ -251,8 +305,11 @@ export function calendarEvents(data: ObligationData, entries: readonly LedgerEnt
   const inMonth = (date: string) => date.startsWith(month + '-');
   for (const bill of data.bills.filter(b => inMonth(b.due))) {
     const amount = bill.amount - received(data, entries, { type: 'bill', targetId: bill.id });
-    if (amount > 0) events.push({ id: bill.id, date: bill.due, title: data.billers.find(b => b.id === bill.billerId)?.name ?? 'Bill',
-      amount, type: 'Bill', target: bill.id });
+    if (amount <= 0) continue;
+    const name = data.billers.find(b => b.id === bill.billerId)?.name ?? 'Bill';
+    const needsReview = billNeedsReview(data.bills, bill);
+    events.push({ id: bill.id, date: bill.due, title: needsReview ? 'Review possible duplicate · ' + name : name,
+      amount: needsReview ? undefined : amount, type: 'Bill', target: bill.id });
   }
   for (const due of data.dues.filter(d => inMonth(d.due))) {
     const amount = due.amount - received(data, entries, { type: 'due', targetId: due.id });
