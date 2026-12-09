@@ -28,9 +28,6 @@ export const useAppearance = create<{
   },
   async save(mode) { await preference.save(mode); set({ mode }); },
 }));
-export const useDemo = create<{ active: boolean; enter: () => void }>(set => ({
-  active: false, enter: () => set({ active: true }),
-}));
 export function useTheme() {
   const system = useColorScheme();
   const mode = useAppearance(state => state.mode);

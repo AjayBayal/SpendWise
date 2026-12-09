@@ -3,7 +3,8 @@ import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { useEffect } from 'react';
-import { useAppearance, useDemo, useTheme } from '../theme/theme';
+import { useDemo } from '../features/demo-state';
+import { useAppearance, useTheme } from '../theme/theme';
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -11,6 +12,7 @@ export default function RootLayout() {
   const ready = useAppearance(state => state.ready);
   const hydrate = useAppearance(state => state.hydrate);
   const active = useDemo(state => state.active);
+  const generation = useDemo(state => state.generation);
   const { name, colors } = useTheme();
   useEffect(() => { void hydrate(); }, [hydrate]);
   useEffect(() => {
@@ -20,11 +22,15 @@ export default function RootLayout() {
   if (!ready) return null;
   return <>
     <StatusBar style={name === 'dark' ? 'light' : 'dark'} />
-    <Stack screenOptions={{
+    <Stack key={generation} screenOptions={{
       contentStyle: { backgroundColor: colors.background },
       headerStyle: { backgroundColor: colors.surface }, headerTintColor: colors.text, headerShadowVisible: false,
     }}>
-      <Stack.Protected guard={!active}><Stack.Screen name="index" options={{ headerShown: false }} /></Stack.Protected>
+      <Stack.Protected guard={!active}>
+        <Stack.Screen name="index" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false }} />
+        <Stack.Screen name="login" options={{ title: 'Demo sign in' }} />
+      </Stack.Protected>
       <Stack.Protected guard={active}>
         <Stack.Screen name="(main)" options={{ headerShown: false }} />
         <Stack.Screen name="accounts" options={{ title: 'Accounts' }} />
@@ -41,6 +47,13 @@ export default function RootLayout() {
         <Stack.Screen name="daily-limit" options={{ title: 'Daily Spending Limit' }} />
         <Stack.Screen name="savings" options={{ title: 'Savings Goals' }} />
         <Stack.Screen name="prediction" options={{ title: 'Spending Prediction' }} />
+        <Stack.Screen name="assistant" options={{ title: 'AI Expense Assistant' }} />
+        <Stack.Screen name="categorization" options={{ title: 'Smart Categorization' }} />
+        <Stack.Screen name="voice-entry" options={{ title: 'Voice Expense Entry' }} />
+        <Stack.Screen name="notifications" options={{ title: 'Notifications' }} />
+        <Stack.Screen name="reports" options={{ title: 'Reports and Data Export' }} />
+        <Stack.Screen name="settings/connections" options={{ title: 'Connected Services' }} />
+        <Stack.Screen name="settings/security" options={{ title: 'Security and Privacy' }} />
         <Stack.Screen name="transactions/new-expense" options={{ title: 'New expense' }} />
         <Stack.Screen name="transactions/new-income" options={{ title: 'Add income' }} />
         <Stack.Screen name="transactions/[id]" options={{ title: 'Transaction details' }} />

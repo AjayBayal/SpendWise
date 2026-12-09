@@ -34,6 +34,7 @@ export interface FinanceRepository {
   dashboard(): Promise<Readonly<Totals>>;
   mutate(key: string, command: FinanceCommand): Promise<Result>;
 }
+export type DemoFinanceRepository = FinanceRepository & { resetDemo(): void };
 
 function buildSnapshot(accounts: readonly TrackedAccount[], journals: readonly LedgerEntry[], categories: readonly Category[],
   obligations: ObligationData, planning: PlanningData): FinanceSnapshot {
@@ -86,13 +87,21 @@ function checkRevision(value: { revision: number } | undefined, expected: number
 }
 
 export function createFinanceRepository(seedAccounts: readonly TrackedAccount[], seedEntries: readonly LedgerEntry[], seedCategories: readonly Category[],
-  seedObligations: ObligationData = emptyObligations, seedPlanning: PlanningData = emptyPlanning): FinanceRepository {
+  seedObligations: ObligationData = emptyObligations, seedPlanning: PlanningData = emptyPlanning): DemoFinanceRepository {
   const categories = Object.freeze(seedCategories.map(category => Object.freeze({ ...category })));
   const bills = seedObligations.bills.map(bill => ({ ...bill, period: canonicalBillingPeriod(bill.period) ?? bill.period }));
-  let snapshot = buildSnapshot(seedAccounts, seedEntries, categories, lockObligations({ ...seedObligations, bills }), lockPlanning(seedPlanning));
+  const initial = buildSnapshot(seedAccounts, seedEntries, categories, lockObligations({ ...seedObligations, bills }), lockPlanning(seedPlanning));
+  let snapshot = initial;
   const listeners = new Set<() => void>();
   const requests = new Map<string, { fingerprint: string; result: Result }>();
   const entryHistory = new Map<string, readonly LedgerEntry[]>();
+
+  function publish(next: FinanceSnapshot) {
+    snapshot = next;
+    for (const listener of [...listeners]) {
+      try { listener(); } catch { continue; }
+    }
+  }
 
   return {
     getSnapshot: () => snapshot,
@@ -100,6 +109,11 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
     async listAccounts() { return snapshot.accounts; },
     async listActivity() { return snapshot.active.filter(entry => entry.kind !== 'opening'); },
     async dashboard() { return snapshot.totals; },
+    resetDemo() {
+      requests.clear();
+      entryHistory.clear();
+      publish(initial);
+    },
     async mutate(key, command) {
       if (!key.trim()) throw new FinanceError('validation', 'A mutation key is required.');
       if (command.kind === 'bill-create') command = { ...command, draft: normalizeBillDraft(command.draft) };
@@ -247,10 +261,7 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
       const result = Object.freeze({ id: command.id, revision });
       for (const previous of previousEntries) entryHistory.set(previous.id, [...(entryHistory.get(previous.id) ?? []), previous]);
       requests.set(key, { fingerprint: signature, result });
-      snapshot = next;
-      for (const listener of [...listeners]) {
-        try { listener(); } catch { continue; }
-      }
+      publish(next);
       return result;
     },
   };

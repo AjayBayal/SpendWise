@@ -2,9 +2,23 @@
 
 Use this backlog for deferred manual acceptance, confirmed defects, limits, visual deviations and pending integration checks. Each row remains outstanding until its stated check runs or the user accepts the documented limit. **Deferred** means a manual check awaits the completed build for the approved release scope. **Planned** means the component or integration has yet to be delivered or enabled. **Open defect** means the behavior is confirmed. **Documented limitation** records a known scope or design difference. **Resolved in automation** means the fix passed its automated checks. Prior passes apply to the exact build tested.
 
+## Phase 2D technical verification · 9 December 2026
+
+Phase 2D implementation and technical verification are complete on the working tree based on approved checkpoint `af46f4a`. Comprehensive manual Android acceptance and user sign-off are pending.
+
+| Check | Observed result |
+|---|---|
+| `npm.cmd test` | 58 of 58 passed with no failures or skips. Ten Phase 2D regressions cover the assisted flow, localization and ambiguous inputs, alerts, session state, fixture reset, reports and all 31 route modules. |
+| `npm.cmd run typecheck` and `npm.cmd run lint` | Both passed. Lint reported zero errors and the existing generated Expo Router unused-directive warning. |
+| `npx.cmd --no-install expo install --check` and `npx.cmd --yes expo-doctor` | SDK dependencies are up to date. Expo Doctor passed 20 of 20. |
+| `npx.cmd --no-install expo export --platform android` and `--platform web` | Both passed. |
+| Expo configuration and Git | Zero explicitly added Android permissions. SMS and RECORD_AUDIO are blocked in the declared configuration. Expo artifacts and export folders remain ignored and untracked. |
+| Browser previews | Reviewed all 11 affected screens against both reference PNGs. The web build rendered each at 360, 390 and 430 CSS pixels in both themes without horizontal overflow or uncaught browser exceptions. Browser flows verified mock sign-in/logout, draft confirmation, category correction, simulated voice, notification reads and bill navigation, service preview, report preview, reset and appearance persistence. Screenshots are in `mobile/dist/phase-2d/screenshots/`. |
+| Financial reconciliation | The shared December fixture shows income 1,000,000p, gross expenses 130,000p, refunds 10,000p and net expenses 120,000p. Confirming a 14,500p assisted expense raised browser report net expenses to 134,500p. A category correction left that total unchanged. Reset restored 120,000p, and tests separately verified account, obligation and planning restoration. |
+
 ## Phase 2C technical verification · 9 December 2026
 
-Phase 2C implementation and technical verification are complete on the working tree based on approved checkpoint `0d8ab80`. Comprehensive manual Android acceptance and full approval are pending.
+Phase 2C was technically approved at `af46f4a`. Its 48-test baseline passed again before Phase 2D. Comprehensive manual Android acceptance and full approval are pending.
 
 | Check | Observed result |
 |---|---|
@@ -111,16 +125,22 @@ Phase 2A at `b8ce069` has historical user-reported Android evidence of 31 of 31 
 
 | ID | Status | Check or finding |
 |---|---|---|
-| ASSIST-01 | Planned | Review mock AI, categorization and voice flows, category overrides, duplicate warnings, invalid drafts and explicit saves. When integrations are available, verify consent and revocation, prompt/data handling, Hindi/English/Hinglish drafts, timeout, denied microphone and fallback. |
-| CONNECT-01 | Planned | Verify provider/Gmail scopes, session and consent lifecycle, failure recovery, deduplication, safe email parsing, disconnect and user confirmation before posting. Simulate unsupported services and ensure manual tracking remains available. |
-| NOTIFY-01 | Planned | Verify in-app read/unread, linked navigation, permission decisions, opt-in reminders, rescheduling/cancellation and lock-screen privacy where enabled. |
+| ASSIST-01 | Deferred | On Android, test assistant questions and clear, override an unknown category, and try English, Hindi and Hinglish transcripts and ambiguous inputs. Review before saving, cancel, retry, verify duplicate warnings and check that confirmation posts one expense. Check TalkBack, keyboard and back behavior. |
+| ASSIST-02 | Documented limitation | Assistant, category suggestions and recording states are deterministic previews. Category confirmation is individual. The transcript parser supports a narrow INR syntax and requests input for unresolved fields. Real recording requires explicit microphone permission, disclosure and manual fallback. Live AI or speech processing also requires an approved consent flow and draft validation. |
+| CONNECT-01 | Deferred | Check preview enable/disable, provider permission explanations, refresh with no preview enabled, simulated last-check timestamp and live-disconnected statuses. |
+| CONNECT-02 | Planned | Verify approved Gmail read scopes, authorized bill-provider access, consent and revocation, retries, deduplication, safe parsing and manual fallback. No SMS integration. |
+| NOTIFY-01 | Deferred | Verify category filters, mark one or all read, notification preferences, hiding amounts, stable read states and navigation to all related record types. Test amount edits, settlement and daily rollover after restart or resume. |
+| NOTIFY-02 | Planned | Real push or scheduling requires opt-in permission where applicable and verification of cancellation, rescheduling and generic lock-screen content. Phase 2D reminders stay in the app. |
 
 ## Onboarding, local data, security, sync and reports
 
 | ID | Status | Check or finding |
 |---|---|---|
-| DATA-01 | Planned | Test onboarding and demo log-in, then verify approved local and cloud authorization flows. Check fresh install, migrations, force-stop/restart, rollback, encryption, app lock, backup/restore, deletion and separation of fictional and real data. |
+| DATA-01 | Deferred | Verify onboarding page controls, skip, mock registration and sign-in, unavailable Google and reset-email actions, logout, and confirmation before reset. Verify the reset restores ledger and planning fixtures and retains appearance. |
 | DATA-02 | Planned | Verify API ownership and session expiry, linking and unlinking, airplane-mode writes, interrupted sync, duplicate retries, revision conflicts, cursor recovery, tombstones and logout with pending writes. |
-| REPORT-01 | Planned | Verify report preview and PDF/XLSX/CSV exports against ledger totals across filters, including refund handling, CSV formula neutralization, file access, and user-controlled sharing. |
+| REPORT-01 | Deferred | Compare all six previews with Analytics, Accounts, Budgets and Savings. Exercise dates, refund-day negatives, empty reports, statements, partial-month budgets, format options and drilldown back behavior. |
+| REPORT-02 | Planned | Actual PDF, XLSX and CSV require approved local generation, user-selected destinations, format fidelity tests, CSV formula neutralization and safe file sharing. Downloaded report history is unavailable in the demo. |
+| DATA-03 | Documented limitation and planned integration check | Fixed fictional credentials are supplied within the mock form. Biometrics, PIN, auto-lock, encryption, backup and real account deletion are unavailable. Later work needs applicable biometric permissions, secure storage, encryption and recovery checks, backup/restore, verified deletion, migrations and separation of fixture and real data. |
+| DATA-04 | Deferred | Verify Light, Dark and System on Android at 360, 390 and 430 dp. Check OS theme changes, restart persistence, logos and splash, charts, dialogs, TalkBack, large text and contrast. |
 
 When executing the backlog, record the date, build/commit, device and OS/SDK, actual outcome and evidence under the case ID. Use passed, failed or blocked for executed checks. Leave unexecuted work deferred or planned.

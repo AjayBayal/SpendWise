@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Target } from 'lucide-react-native';
 import { useState } from 'react';
 import { View } from 'react-native';
@@ -20,9 +20,10 @@ type GoalEditorState = { kind: 'edit'; goal?: SavingsGoal } | { kind: 'contribut
 export function SavingsScreen() {
   const snapshot = useFinance();
   const router = useRouter();
+  const { goal } = useLocalSearchParams<{ goal?: string }>();
   const { colors } = useTheme();
   const today = useReportingDay();
-  const [goalId, setGoalId] = useState<string>();
+  const [goalId, setGoalId] = useState(goal);
   const [editor, setEditor] = useState<GoalEditorState>();
   const model = safelyProject(() => {
     const { rows } = savingsBacking(snapshot.planning, snapshot.entries, id => balanceFor(snapshot, id));

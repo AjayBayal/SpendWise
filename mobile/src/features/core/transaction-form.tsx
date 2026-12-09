@@ -2,38 +2,47 @@ import { useLocalSearchParams } from 'expo-router';
 import { CalendarDays } from 'lucide-react-native';
 import { useState } from 'react';
 import { Label, Button, Card, Screen, StateCard } from '../../components/ui';
-import { ChoiceList, Field, Picker, Problem } from '../../components/finance-ui';
-import { FinanceError, financialPostings, journalAmount, journalCategory, type LedgerEntry, type TransactionDraft } from '../../domain/core-ledger';
+import { Amount, ChoiceList, DataRow, Field, Picker, Problem, Sheet } from '../../components/finance-ui';
+import { possibleDuplicate } from '../../domain/assisted';
+import { FinanceError, financialPostings, journalAmount, journalCategory, transaction, type LedgerEntry, type TransactionDraft } from '../../domain/core-ledger';
 import { isAsset, isCompatible, methods, reportingDate, type PaymentMethod } from '../../domain/ledger';
 import { parsePaise, paiseInput, sumPaise } from '../../domain/money';
 import { useTheme } from '../../theme/theme';
+import { useDemo } from '../demo-state';
 import { accountChoice, balanceFor, today, useFinance, useFinish, useMutation, useRecordId, useRecordInstant } from './shared';
 
 export function TransactionFormScreen({ kind }: { kind: 'expense' | 'income' }) {
-  const { edit } = useLocalSearchParams<{ edit?: string }>();
+  const { edit, draft: draftId } = useLocalSearchParams<{ edit?: string; draft?: string }>();
+  const draft = useDemo(state => state.draft);
   const snapshot = useFinance();
   const existing = edit ? snapshot.entries.find(entry => entry.id === edit && entry.status === 'active' && entry.kind === kind) : undefined;
   if (edit && !existing) return <Screen><StateCard title="Transaction unavailable" detail="Return to Activity to select an active transaction." /></Screen>;
-  return <TransactionForm key={existing?.id ?? kind} kind={kind} existing={existing} />;
+  if (draftId && (draft?.id !== draftId || kind !== 'expense' || edit)) return <Screen>
+    <StateCard title="Draft unavailable" detail="Return to the assistant or voice entry to prepare a new draft." />
+  </Screen>;
+  return <TransactionForm key={existing?.id ?? draftId ?? kind} kind={kind} existing={existing} assisted={draftId ? draft : undefined} />;
 }
 
-function TransactionForm({ kind, existing }: { kind: 'expense' | 'income'; existing?: LedgerEntry }) {
+function TransactionForm({ kind, existing, assisted }: { kind: 'expense' | 'income'; existing?: LedgerEntry;
+  assisted?: ReturnType<typeof useDemo.getState>['draft'] }) {
   const { colors } = useTheme();
   const snapshot = useFinance();
   const finish = useFinish();
   const mutation = useMutation();
   const id = useRecordId();
+  const setDraft = useDemo(state => state.setDraft);
   const recordInstant = useRecordInstant();
   const [base] = useState(existing);
   const expense = kind === 'expense';
-  const [amount, setAmount] = useState(base ? paiseInput(journalAmount(base)) : '');
-  const [date, setDate] = useState(base ? reportingDate(base.occurredAt) : today());
-  const [description, setDescription] = useState(base?.description ?? '');
+  const [amount, setAmount] = useState(base ? paiseInput(journalAmount(base)) : assisted?.amount ? paiseInput(assisted.amount) : '');
+  const [date, setDate] = useState(base ? reportingDate(base.occurredAt) : assisted ? assisted.date ?? '' : today());
+  const [description, setDescription] = useState(base?.description ?? assisted?.description ?? '');
   const [notes, setNotes] = useState(base?.notes ?? '');
-  const [category, setCategory] = useState(base ? journalCategory(base) ?? '' : '');
-  const [method, setMethod] = useState<PaymentMethod | ''>(base?.method ?? '');
+  const [category, setCategory] = useState(base ? journalCategory(base) ?? '' : assisted?.categoryId ?? '');
+  const [method, setMethod] = useState<PaymentMethod | ''>(base?.method ?? assisted?.method ?? '');
   const [otherMethod, setOtherMethod] = useState(base?.otherMethod ?? '');
   const [accountId, setAccount] = useState(base ? financialPostings(base)[0]?.accountId ?? '' : '');
+  const [review, setReview] = useState<Extract<TransactionDraft, { kind: 'expense' }>>();
   const accounts = snapshot.accounts.filter(account => (!account.archived || (base && financialPostings(base)[0]?.accountId === account.id)) &&
     (expense ? !method || isCompatible(account.type, method, method === 'Other' ? 'Custom' : '') : isAsset(account.type)));
   let projected: number | undefined;
@@ -54,11 +63,20 @@ function TransactionForm({ kind, existing }: { kind: 'expense' | 'income'; exist
       let draft: TransactionDraft;
       if (expense && method) draft = { ...common, kind: 'expense', method, otherMethod };
       else draft = { ...common, kind: 'income' };
+      if (assisted && draft.kind === 'expense') {
+        if (!draft.description.trim()) throw new FinanceError('validation', 'Enter the merchant or description.');
+        transaction(assisted.id, draft, snapshot.accounts, snapshot.categories);
+        mutation.clearError();
+        setReview(draft);
+        return;
+      }
       void mutation.submit(base ? { kind: 'edit', id: base.id, revision: base.revision, draft } : { kind: 'post', id, draft },
         () => finish('/transactions'));
     } catch (cause) { mutation.showError(cause); }
   }
   return <Screen form>
+    {assisted && <Card><Label variant="section">{assisted.source} expense draft</Label>
+      <Label variant="muted">Check the suggested fields and complete any missing details. Confirm the review to record the expense.</Label></Card>}
     <Card tinted>
       <Field label="Amount" value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00"
         maxLength={20} leading={<Label>₹</Label>} />
@@ -83,7 +101,25 @@ function TransactionForm({ kind, existing }: { kind: 'expense' | 'income'; exist
     {projected !== undefined && projected < 0 && <Label variant="muted">This expense leaves the asset account overdrawn.</Label>}
     <Field label="Notes (optional)" value={notes} onChangeText={setNotes} maxLength={200} multiline placeholder="Add a note" />
     {mutation.error && <Problem>{mutation.error.message}</Problem>}
-    <Button label={mutation.busy ? 'Saving…' : base ? 'Save changes' : expense ? 'Save expense' : 'Save income'}
+    <Button label={mutation.busy ? 'Saving…' : assisted ? 'Review expense' : base ? 'Save changes' : expense ? 'Save expense' : 'Save income'}
       onPress={save} disabled={mutation.busy} />
+    {review && assisted && <Sheet title="Confirm expense" onClose={() => { if (!mutation.busy) setReview(undefined); }}>
+      <DataRow label="Amount"><Amount paise={review.amount} /></DataRow>
+      <DataRow label="Date"><Label>{reportingDate(review.occurredAt)}</Label></DataRow>
+      <DataRow label="Description"><Label>{review.description}</Label></DataRow>
+      <DataRow label="Category"><Label>{snapshot.categories.find(row => row.id === review.categoryId)?.name}</Label></DataRow>
+      <DataRow label="Payment method"><Label>{review.method === 'Other' ? review.otherMethod : review.method}</Label></DataRow>
+      <DataRow label="Account"><Label>{snapshot.accounts.find(account => account.id === review.accountId)?.name}</Label></DataRow>
+      {possibleDuplicate(snapshot.entries, review.amount, reportingDate(review.occurredAt), review.accountId) &&
+        <Problem>Possible duplicate. An expense on this account already has the same date and amount.</Problem>}
+      {mutation.error && <Problem>{mutation.error.message}</Problem>}
+      <Button label={mutation.busy ? 'Saving…' : 'Confirm and save expense'} disabled={mutation.busy} onPress={() => {
+        void mutation.submit({ kind: 'post', id: assisted.id, draft: review }, () => {
+          finish('/transactions');
+          setDraft(undefined);
+        });
+      }} />
+      <Button secondary label="Edit details" disabled={mutation.busy} onPress={() => { mutation.clearError(); setReview(undefined); }} />
+    </Sheet>}
   </Screen>;
 }

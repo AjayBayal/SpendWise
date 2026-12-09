@@ -1,6 +1,6 @@
 # SpendWise — Screen map
 
-31 screen types / 62 theme references. Each stem below maps to `design/light/<stem>.png` and `design/dark/<stem>.png`. The 31 canonical stems were verified in both theme folders. Paths are the planned Expo Router destinations. `design/SpendWise-UI.pdf` is supplementary; PNG pairs are primary per-screen references.
+31 screen types / 62 theme references. Each stem below maps to `design/light/<stem>.png` and `design/dark/<stem>.png`. All 31 canonical route modules are present through Phase 2D. The root redirect, shared forms, dialogs, and recovery states reuse these screens. `design/SpendWise-UI.pdf` is supplementary. PNG pairs are primary per-screen references.
 
 | Stem | Proposed route | Main purpose and interactions |
 |---|---|---|
@@ -56,3 +56,9 @@ Inspected all seven matching light and dark reference pairs. My Bills remains in
 
 Reviewed the light and dark PNGs for 13, 14, 15, 16 and 20. The five screens open from More in the existing back stack. Dashboard also links to analytics and the daily limit. Summary cards, charts, category progress, goal details and period controls share the existing theme and keyboard-safe components. The layout stacks cards on narrow screens, omits decorative illustrations, uses an accessible line chart for the seven-day trend and uses the existing stack header. Analytics has daily, weekly, monthly and custom filters. Report export stays in its later phase. Prediction uses local estimate and scenario labels, with upcoming obligations displayed separately. The daily allowance uses the monthly budget formula and opens the calendar separately for obligation details.
 For every stem, record actual light/dark file presence, image dimensions, inspected visual notes, route, component status, both-theme review, interaction test and any discrepancy. Codex must verify all 62 files plus brand assets and PDF before phase 1; report missing/duplicate/mislabeled files instead of guessing or modifying originals. Compare PDF page order by content, not numeric filename. Update this map with observed evidence before coding feature groups.
+
+### Phase 2D reference decisions
+
+Reviewed both PNGs for screens 17, 18, 19, 21, 22, 23, 27, 28, 29, 30 and 31. The bottom bar stays on the main group. New secondary screens open on the protected stack. Onboarding and sign-in remain outside the demo session. Categorization uses individual keyword review in place of confidence percentages and batch confirmation. Voice opens the existing expense form for editing and confirmation.
+
+Connected Services displays live-disconnected statuses and optional previews. Security shows unavailable locks and backups alongside a working in-memory reset. The six report previews cover income and expenses, categories, payment methods, account statements, budgets and savings. Obligation-specific export layouts, downloadable files and file history remain deferred. All screens share the existing theme and appearance storage.

@@ -46,6 +46,14 @@ Income, expense, net cash flow and net worth are distinct metrics: cash flow der
 
 ## Worked acceptance scenario
 Start bank ₹5,000 and cash ₹1,000, zero card debt. Record salary ₹10,000 to bank; groceries ₹500 cash; card purchase ₹800; card repayment ₹300 bank; bank-to-cash transfer ₹400; card refund ₹100. Expected bank ₹14,300, cash ₹900, card liability ₹400, net worth ₹14,800, income ₹10,000, net expense ₹1,200. Opening net worth ₹6,000 + income ₹10,000 − expenses ₹1,200 = ₹14,800. Replaying any operation must not change totals.
+### Phase 2D demo rules
+
+- Assistant and voice suggestions are transient. Parse explicit amounts as exact INR paise and leave uncertain fields unresolved. The existing expense form validates the draft before review. Only confirmation submits the ledger command. Warn about another active expense with the same Kolkata date, amount and account.
+- Categorization suggests a category when one keyword rule matches. Conflicts require manual selection. Confirm edits against the original revision and preserve the account postings and transaction instant. Linked refund categories follow the original.
+- Notifications derive from active obligations and planning. Bill and repayment keys follow their records, renewals follow dated occurrences, budget alerts follow budget and month, and daily alerts follow the Kolkata day. Read states and category filters never change the ledger.
+- Report date inputs are inclusive. Shared queries use half-open Kolkata ranges. Budget spending in a partial-month report uses the selected dates, while the comparison limit covers the full month. Savings reports separate dated contribution activity from current backing.
+- Demo logout clears session-only UI state and retains financial changes in memory. A confirmed reset restores the fixture snapshot and clears demo draft, read, preference and request state. The appearance preference persists.
+
 ### Phase 2B manual obligations
 
 - Manual billing periods use a canonical YYYY-MM or inclusive YYYY-MM-DD to YYYY-MM-DD range. English month names and abbreviations with a four-digit year resolve to YYYY-MM, as does a range that covers a complete month. Ambiguous labels and invalid dates are rejected for new bills.

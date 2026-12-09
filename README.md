@@ -27,7 +27,7 @@ npm.cmd ci
 npm.cmd start
 ```
 
-Scan the terminal QR code in Expo Go and select **Open SpendWise demo**. Open **More → Appearance and theme** to try Light, Dark and System. Only the appearance preference survives an app reload.
+Scan the terminal QR code in Expo Go. Continue through onboarding, use the fictional sign-in controls, or select **Open SpendWise demo**. Open **More → Appearance and theme** to try Light, Dark and System. Only the appearance preference survives an app reload.
 
 ## Verify a development phase
 
@@ -44,11 +44,11 @@ Resolve blocking implementation errors and critical financial, security or archi
 
 ## Current status
 
-| Status | Phase 2C, technically verified 9 December 2026 |
+| Status | Phase 2D, technically verified 9 December 2026 |
 |---|---|
-| Implementation complete | Expense analytics, budget management, daily spending limit, savings goals and local spending prediction use the shared ledger. |
-| Automated verification complete | All 48 tests, TypeScript, Expo SDK 58 compatibility, all 20 Expo Doctor checks, and Android and web exports passed. Lint exited successfully with one generated-file warning. |
+| Implementation complete | All 31 reference screen types have routes. Assisted workflows use fictional inputs, report views share ledger calculations, and security and integration previews state their limits. |
+| Automated verification complete | All 58 tests, TypeScript, Expo SDK 58 compatibility, all 20 Expo Doctor checks, and production Android and web exports passed. Lint exited successfully with one generated-file warning. |
 | Manual acceptance pending | Android interaction and visual checks are in the testing backlog. |
-| Fully approved | Pending. Phase 2D requires explicit authorization. |
+| Fully approved | Pending. Phase 2E requires explicit authorization. |
 
-The demo records fictional income, expenses, transfers and obligations in integer paise and supports Cash, UPI, Credit Card, Debit Card, Pay Later and Other with custom text. No real money moves. Find the planning screens under **More → Planning**, or open analytics and the daily allowance from Dashboard. Provider access, OAuth approvals, hosting costs and security implementation remain subject to later verification.
+The demo records fictional income, expenses, transfers and obligations in integer paise and supports Cash, UPI, Credit Card, Debit Card, Pay Later and Other with custom text. No real money moves. More links to planning, assisted tools, reports and settings. Security and Privacy can restore all demo fixtures after confirmation. A confirmed reset retains the appearance preference. Provider access, OAuth approvals, hosting costs and security implementation remain subject to later verification. [Complete screen inventory](docs/SCREEN_MAP.md)

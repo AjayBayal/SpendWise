@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { Button, Screen, StateCard } from '../components/ui';
-import { useDemo } from '../theme/theme';
+import { useDemo } from '../features/demo-state';
 
 export default function NotFound() {
   const router = useRouter();
