@@ -6,6 +6,7 @@ import {
 import { isLiability, projectLedger, type Account, type Category } from '../domain/ledger';
 import { sumPaise } from '../domain/money';
 import { canonicalBillingPeriod, changeObligations, emptyObligations, normalizeBillDraft, type ObligationData } from '../domain/obligations';
+import { changePlanning, emptyPlanning, type PlanningData } from '../domain/planning';
 
 const systemAccounts: readonly Account[] = [
   { id: 'income', type: 'income', name: 'Income', included: false },
@@ -22,6 +23,7 @@ export type FinanceSnapshot = {
   readonly months: ReturnType<typeof monthTotals>;
   readonly running: ReturnType<typeof accountRuns>;
   readonly obligations: ObligationData;
+  readonly planning: PlanningData;
 };
 type Result = Readonly<{ id: string; revision: number }>;
 export interface FinanceRepository {
@@ -33,7 +35,8 @@ export interface FinanceRepository {
   mutate(key: string, command: FinanceCommand): Promise<Result>;
 }
 
-function buildSnapshot(accounts: readonly TrackedAccount[], journals: readonly LedgerEntry[], categories: readonly Category[], obligations: ObligationData): FinanceSnapshot {
+function buildSnapshot(accounts: readonly TrackedAccount[], journals: readonly LedgerEntry[], categories: readonly Category[],
+  obligations: ObligationData, planning: PlanningData): FinanceSnapshot {
   const lockedAccounts = Object.freeze(accounts.map(account => Object.freeze({ ...account })));
   const lockedEntries = Object.freeze(journals.map(entry => Object.freeze({
     ...entry, postings: Object.freeze(entry.postings.map(posting => Object.freeze({ ...posting }))),
@@ -47,7 +50,7 @@ function buildSnapshot(accounts: readonly TrackedAccount[], journals: readonly L
   totals.balances.forEach(Object.freeze);
   Object.freeze(totals.balances);
   return Object.freeze({ accounts: lockedAccounts, entries: lockedEntries, categories, active, totals: Object.freeze(totals), running,
-    months: monthTotals([...active].reverse()), obligations });
+    months: monthTotals([...active].reverse()), obligations, planning });
 }
 
 function lockRows<T extends object>(rows: readonly T[]) {
@@ -57,6 +60,11 @@ function lockObligations(data: ObligationData): ObligationData {
   return Object.freeze({ billers: lockRows(data.billers), bills: lockRows(data.bills), dues: lockRows(data.dues),
     limits: lockRows(data.limits), subscriptions: lockRows(data.subscriptions), events: lockRows(data.events),
     allocations: lockRows(data.allocations) });
+}
+function lockPlanning(data: PlanningData): PlanningData {
+  return Object.freeze({ budgets: lockRows(data.budgets), goals: lockRows(data.goals),
+    dailyLimit: data.dailyLimit && Object.freeze({ ...data.dailyLimit }),
+    contributions: lockRows(data.contributions), withdrawals: lockRows(data.withdrawals) });
 }
 
 function fingerprint(value: unknown): string {
@@ -78,10 +86,10 @@ function checkRevision(value: { revision: number } | undefined, expected: number
 }
 
 export function createFinanceRepository(seedAccounts: readonly TrackedAccount[], seedEntries: readonly LedgerEntry[], seedCategories: readonly Category[],
-  seedObligations: ObligationData = emptyObligations): FinanceRepository {
+  seedObligations: ObligationData = emptyObligations, seedPlanning: PlanningData = emptyPlanning): FinanceRepository {
   const categories = Object.freeze(seedCategories.map(category => Object.freeze({ ...category })));
   const bills = seedObligations.bills.map(bill => ({ ...bill, period: canonicalBillingPeriod(bill.period) ?? bill.period }));
-  let snapshot = buildSnapshot(seedAccounts, seedEntries, categories, lockObligations({ ...seedObligations, bills }));
+  let snapshot = buildSnapshot(seedAccounts, seedEntries, categories, lockObligations({ ...seedObligations, bills }), lockPlanning(seedPlanning));
   const listeners = new Set<() => void>();
   const requests = new Map<string, { fingerprint: string; result: Result }>();
   const entryHistory = new Map<string, readonly LedgerEntry[]>();
@@ -105,6 +113,7 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
       let accounts = [...snapshot.accounts];
       let entries = [...snapshot.entries];
       let obligations = snapshot.obligations;
+      let planning = snapshot.planning;
       const previousEntries: LedgerEntry[] = [];
       const findEntry = (id: string) => entries.find(entry => entry.id === id);
       function createEntry(entry: LedgerEntry) {
@@ -203,6 +212,20 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
           replaceEntry(original, { ...original, revision: original.revision + 1 });
           break;
         }
+        case 'budget-save':
+        case 'daily-limit-save':
+        case 'goal-save':
+        case 'goal-contribute':
+        case 'goal-withdraw': {
+          const changed = changePlanning(planning, command, { accounts, entries, categories, balance, recordTransfer(draft) {
+            const entry = transfer(command.id, draft, accounts);
+            createEntry(entry);
+            return entry;
+          } });
+          planning = lockPlanning(changed.data);
+          revision = changed.revision;
+          break;
+        }
         default: {
           const changed = changeObligations(obligations, command, entries, accounts, categories, payment => {
             const entry = 'expense' in payment ? transaction(command.id, payment.expense, accounts, categories)
@@ -216,7 +239,7 @@ export function createFinanceRepository(seedAccounts: readonly TrackedAccount[],
       }
       let next: FinanceSnapshot;
       try {
-        next = buildSnapshot(accounts, entries, categories, obligations);
+        next = buildSnapshot(accounts, entries, categories, obligations, planning);
       } catch (error) {
         if (error instanceof RangeError) throw new FinanceError('validation', 'This change would exceed the supported balance range.', 'amount');
         throw error;

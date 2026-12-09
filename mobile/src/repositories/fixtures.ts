@@ -2,6 +2,7 @@ import { type Account, type Category, type Journal } from '../domain/ledger';
 import { accountTypes, type LedgerEntry, type TrackedAccount, type UserAccountType } from '../domain/core-ledger';
 import { createFinanceRepository } from './finance';
 import { emptyObligations, type ObligationData } from '../domain/obligations';
+import type { PlanningData } from '../domain/planning';
 
 const accounts: readonly (Account & { provider?: string; lastFour?: string })[] = [
   { id: 'bank', name: 'Salary Bank', provider: 'Demo Bank', lastFour: '1234', type: 'bank', included: true },
@@ -80,6 +81,25 @@ const demoObligations: ObligationData = {
   events: [{ id: 'demo-planned', revision: 1, title: 'Review monthly spending', date: '2026-12-22' }],
 };
 
+const demoPlanning: PlanningData = {
+  budgets: [
+    { id: 'dec-overall', revision: 1, month: '2026-12', limit: 400000, warningAt: 80, archived: false },
+    { id: 'dec-groceries', revision: 1, month: '2026-12', categoryId: 'groceries', limit: 80000, warningAt: 80, archived: false },
+    { id: 'dec-shopping', revision: 1, month: '2026-12', categoryId: 'shopping', limit: 90000, warningAt: 75, archived: false },
+  ],
+  dailyLimit: { revision: 1, enabled: true, limit: 25000, warningAt: 80 },
+  goals: [
+    { id: 'demo-emergency', revision: 1, name: 'Emergency fund', category: 'Emergency', target: 500000,
+      targetDate: '2027-04-30', accountId: 'bank', archived: false },
+    { id: 'demo-trip', revision: 1, name: 'Weekend trip', category: 'Travel', target: 180000,
+      targetDate: '2027-02-28', accountId: 'bank', archived: false },
+  ],
+  contributions: [
+    { id: 'demo-earmark', goalId: 'demo-emergency', accountId: 'bank', amount: 100000, occurredAt: '2026-12-08T06:30:00.000Z' },
+  ],
+  withdrawals: [],
+};
+
 export function createDemoFinance() {
   const tracked: TrackedAccount[] = accounts.filter(account => accountTypes.some(type => type === account.type)).map(account => ({
     ...account, type: account.type as UserAccountType, provider: account.provider ?? '', lastFour: account.lastFour ?? '',
@@ -88,6 +108,6 @@ export function createDemoFinance() {
   tracked.push({ id: 'demo-pay-later', name: 'Demo Pay Later', type: 'pay_later', provider: 'Fictional Checkout',
     lastFour: '', archived: false, revision: 1, color: 'blue', included: false });
   const entries: LedgerEntry[] = journals.map(journal => ({ ...journal, status: 'active', revision: 1 }));
-  return createFinanceRepository(tracked, entries, Object.values(categories), demoObligations);
+  return createFinanceRepository(tracked, entries, Object.values(categories), demoObligations, demoPlanning);
 }
 export const finance = createDemoFinance();

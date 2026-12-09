@@ -36,6 +36,11 @@ export default function RootLayout() {
         <Stack.Screen name="bills/[id]" options={{ title: 'Bill Details' }} />
         <Stack.Screen name="subscriptions" options={{ title: 'Subscriptions' }} />
         <Stack.Screen name="calendar" options={{ title: 'Financial Calendar' }} />
+        <Stack.Screen name="analytics" options={{ title: 'Expense Analytics' }} />
+        <Stack.Screen name="budgets" options={{ title: 'Budget Management' }} />
+        <Stack.Screen name="daily-limit" options={{ title: 'Daily Spending Limit' }} />
+        <Stack.Screen name="savings" options={{ title: 'Savings Goals' }} />
+        <Stack.Screen name="prediction" options={{ title: 'Spending Prediction' }} />
         <Stack.Screen name="transactions/new-expense" options={{ title: 'New expense' }} />
         <Stack.Screen name="transactions/new-income" options={{ title: 'Add income' }} />
         <Stack.Screen name="transactions/[id]" options={{ title: 'Transaction details' }} />

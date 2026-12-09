@@ -31,6 +31,10 @@ The Expo frontend currently uses the Node test runner through `tsx`, along with 
 | F13 | Recurrence on 31st or in a leap year | Correct clamped date. No duplicate occurrence. |
 | F14 | Savings allocation or transfer | No double count. Subsequent shortfall warning. |
 | F15 | Budget refund and overspend | Correct net progress and remaining amount |
+| F16 | Analytics dimensions, filters and asset movement | Gross, refunds, net expenses and chart buckets reconcile. Asset transfers net to zero. Repayments affect cash flow only. |
+| F17 | Daily allowance across month and leap-year boundaries | Positive remaining monthly budget divided by inclusive remaining days with paise rounded down. No recommendation for a missing overall budget. |
+| F18 | Transfer-backed goal after edits, voids and releases | One posted transfer. Progress and shortfall reflect available backing. Releases leave the journal unchanged. |
+| F19 | Forecast with insufficient data, positive or negative budget gap and obligations | Sparse data suppresses the estimate. Category totals reconcile. Already posted expenses and contextual obligations are counted at most once. |
 
 The table defines expected behavior. Record which cases ran and which adapter or build was tested. For example, mock rollback evidence applies to the in-memory journal and leaves SQLite and outbox verification pending.
 
@@ -38,6 +42,7 @@ The table defines expected behavior. Record which cases ran and which adapter or
 
 - From `mobile/`, run `npm.cmd test`, `npm.cmd run typecheck`, `npm.cmd run lint`, and `npx.cmd --no-install expo install --check` with the installed dependencies. Report financial reconciliation results and warnings from those checks. Run equivalent build, lint, test and dependency checks for later stacks as they become applicable.
 - For Phase 2B's dependency and billing correction, also run Expo Doctor and production Android and web exports. Verify equivalent billing periods, separate billers and invoices, invalid dates, repeated submissions, and preservation of preexisting records and allocations.
+- For Phase 2C, rerun the ledger and obligations suite and exercise the same journal through analytics, budgets, limits, savings and forecasting. Review all five reference pairs. Run Expo Doctor and both production exports alongside the mobile checks.
 - For frontend work, check route wiring, shared fixture consistency, declared permissions, and the absence of live credentials or provider dependencies. At frontend completion, review all 31 screen types and both supplied themes. Check the six payment methods, a separate account selector, validation for Other, and confirmation of assisted drafts before saving.
 - Address blocking implementation errors and critical financial, security or architectural defects before advancing. Record the observed behavior, the evidence and the retest needed. Use a targeted device check during development if it is needed to resolve a blocker.
 - Record **Implementation complete**, **Automated verification complete**, **Manual acceptance pending**, and **Fully approved** using the [roadmap definitions](DEVELOPMENT_ROADMAP.md). The user authorizes phase progression and stable Git checkpoints separately from final manual acceptance.

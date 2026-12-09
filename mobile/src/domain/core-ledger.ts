@@ -1,6 +1,7 @@
 import { isAsset, isCompatible, isLiability, methods, reportingDate, type Account, type AccountType, type Category, type Journal, type PaymentMethod } from './ledger';
 import { sumPaise } from './money';
 import type { ObligationCommand } from './obligations';
+import type { PlanningCommand } from './planning';
 
 export const accountTypes = ['bank', 'cash', 'savings', 'credit_card', 'pay_later'] as const;
 export type UserAccountType = typeof accountTypes[number];
@@ -21,7 +22,8 @@ export type FinanceCommand =
   | { kind: 'void'; id: string; revision: number }
   | { kind: 'refund'; id: string; originalId: string; revision: number; amount: number; occurredAt: string; destinationId?: string; confirmAlternate?: boolean }
   | { kind: 'transfer' | 'repayment'; id: string; draft: TransferDraft }
-  | ObligationCommand;
+  | ObligationCommand
+  | PlanningCommand;
 
 export class FinanceError extends Error {
   constructor(readonly code: 'validation' | 'conflict' | 'missing', message: string, readonly field?: string) {

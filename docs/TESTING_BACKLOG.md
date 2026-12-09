@@ -2,9 +2,25 @@
 
 Use this backlog for deferred manual acceptance, confirmed defects, limits, visual deviations and pending integration checks. Each row remains outstanding until its stated check runs or the user accepts the documented limit. **Deferred** means a manual check awaits the completed build for the approved release scope. **Planned** means the component or integration has yet to be delivered or enabled. **Open defect** means the behavior is confirmed. **Documented limitation** records a known scope or design difference. **Resolved in automation** means the fix passed its automated checks. Prior passes apply to the exact build tested.
 
+## Phase 2C technical verification · 9 December 2026
+
+Phase 2C implementation and technical verification are complete on the working tree based on approved checkpoint `0d8ab80`. Comprehensive manual Android acceptance and full approval are pending.
+
+| Check | Observed result |
+|---|---|
+| `npm.cmd test` | 48 of 48 passed with zero failures or skips. The approved 38-test baseline passed before implementation. Ten planning regression tests were added. |
+| `npm.cmd run typecheck` | Passed. |
+| `npm.cmd run lint` | Exit 0 with no errors and the existing unused directive warning in generated `mobile/.expo/types/router.d.ts`. |
+| `npx.cmd --no-install expo install --check` | Passed. Dependencies are up to date. |
+| `npx.cmd --yes expo-doctor` | 20 of 20 passed. |
+| `npx.cmd --no-install expo export --platform android` and `--platform web` with separate output directories | Both passed. No device installation or Android manual acceptance was performed. |
+| Production web preview | All five routes in Light and Dark at 360, 390 and 430 CSS pixels with no horizontal overflow or uncaught browser exception. Verified daily-limit editing, monthly budget creation and goal creation through the browser. Screenshots are in the ignored local `mobile/dist/phase-2c/screenshots/` directory. |
+| Financial reconciliation | December fixtures show 130,000p gross expense, 10,000p refunds, 120,000p net expense, 1,000,000p income, 880,000p net savings at 88%, and 920,000p net asset cash flow. On 9 December, the 280,000p remaining monthly budget across 23 days yields 12,173p per day. Predicted net expenses are 413,333p, or 13,333p over the overall budget. |
+| Reference review | Inspected the ten Phase 2C PNGs and browser renders. Component-level Android acceptance remains deferred. |
+
 ## Phase 2B corrective verification · 9 December 2026
 
-Phase 2B's implementation and technical verification are complete for the approved mock scope. Manual Android acceptance is deferred and full approval is pending. The correction is uncommitted on top of `630ef44`. Phase 2C awaits authorization to start after review.
+Phase 2B was technically approved by the user at `0d8ab80`. Manual Android acceptance remains deferred. All 38 automated tests passed again at that checkpoint before Phase 2C implementation.
 
 | Check | Observed result |
 |---|---|
@@ -60,7 +76,7 @@ Phase 2A at `b8ce069` has historical user-reported Android evidence of 31 of 31 
 | BILL-01 | Deferred | Test search by period and invoice ID plus Open, Upcoming, Due today, Overdue, Partially paid and Paid filters. Register, edit, archive and restore a fictional biller. Verify identifier validation, liability linking, month and statement-range entry, optional invoice IDs, duplicate and invalid-period feedback, empty states, and keyboard/back behavior. |
 | BILL-02 | Deferred | From details, cancel and confirm partial and full payments, link an existing eligible transaction, reject duplicates, wrong accounts and overpayments, and follow payment history to details. Recheck bill outstanding and calendar after edit, refund and void. Confirm no extra expense for a linked repayment. |
 | BILL-03 | Resolved in automation | Raw period text previously allowed `December 2026` and `2026-12` to create separate obligations. Canonical periods are now compared before bills are saved. Distinct invoices qualify separately when both have identifiers. Automated coverage includes allocation preservation and the calendar projection. Android form and visual coverage remains in BILL-01. |
-| BILL-04 | Open defect | Dashboard’s Open Bills shortcut links to `/bills`. Its text still says bill tracking is planned for Phase 2B. Verify corrected copy and navigation together. |
+| BILL-04 | Deferred | Dashboard’s Open Bills shortcut now describes upcoming and recorded bills. Verify the corrected copy and navigation on the final Android build. |
 | BILL-05 | Documented limitation and planned integration check | Fictional provider names and generic icons are used. Bill details show manual billing data and recorded payment history. Reference usage charts, live refresh, payment reminders and Autopay are unavailable. If provider access is approved, test identifier validation, coverage, duplicate imports, timeout and manual fallback. Real money movement remains outside scope. |
 | BILL-06 | Documented limitation | A period match with a missing invoice ID cannot safely establish two distinct bills. In a seeded historical conflict, the demo preserves each record, payment history and navigation link, shows a review prompt, withholds both summary amounts and blocks new allocations. The demo has no historical reconciliation editor. |
 
@@ -83,10 +99,13 @@ Phase 2A at `b8ce069` has historical user-reported Android evidence of 31 of 31 
 
 | ID | Status | Check or finding |
 |---|---|---|
-| PLAN-01 | Planned | Reconcile analytics time/category filters, trends, expense drilldown and asset cash flow with the same ledger. Cover refunds, transfers, repayments and Kolkata month boundaries. |
-| PLAN-02 | Planned | Verify category and overall budgets independently, remaining and overspend calculations, net expense after refunds, inclusive remaining-day allowance, missing an overall budget, and zero allowance after exhaustion. Verify daily-limit settings, Kolkata-day reset, negative net spend from refunds, and warnings that allow recording. |
-| PLAN-03 | Planned | Exercise goal creation, virtual allocation or linked asset transfer, withdrawal and shortfall. Test rejection of over-allocation and confirm savings do not add income or expense. |
-| PLAN-04 | Planned | Verify prediction assumptions, uncertainty and sparse-data behavior, distinguish estimates from actuals, and check the ledger remains unchanged. |
+| PLAN-01 | Deferred | In both themes, verify daily/weekly/monthly/custom controls, invalid dates, gross and net expense and cash flow labels, chart labels and TalkBack, prior comparison, all drilldowns and native back. Repeat after editing, refunding and voiding a posting. Check 360, 390 and 430 dp and larger text. |
+| PLAN-02 | Deferred | On Android, create, edit, archive and restore monthly and category budgets, adjust daily limit and threshold, navigate months and history, cross Kolkata midnight with the app open and suspended, and compare Dashboard with Daily Spending Limit. Check negative refund days, no budget, exhaustion and overspend. Record an expense while a warning is active. |
+| PLAN-03 | Deferred | Create, edit, archive and restore a goal, add a virtual contribution, link an existing transfer, record a new transfer, release an allocation, and navigate to linked history. Exercise rapid taps, stale editor errors, insufficient funds, target-date edge cases, transfer edits/voids and refund restoration. Reconcile ledger totals and verify source/destination account labels. |
+| PLAN-04 | Deferred | Inspect forecast and sensitivity range labels, scenario and category values, insufficient history and zero remaining days. Set budgets above and below the projection, settle an upcoming bill, and confirm actual and projected totals remain distinct. Check chart contrast, reading order and larger text in both themes. |
+| PLAN-05 | Documented limitation | Phase 2C uses fictional in-memory data. Savings withdrawals release reservations. Record any actual outbound transfer through the existing ledger. Budget history displays available recorded months. The deterministic forecast uses observed days in the current month and shows unpaid obligations separately. There is no automatic matching of an unallocated payment to an obligation. |
+| PLAN-06 | Documented design deviation | The screens reuse existing stack navigation, typography, cards and native sheets. They omit decorative illustrations, stack sections on narrow layouts, and use gross distribution charts plus signed net detail. Daily Spending uses a line chart and financial-calendar context. Prediction uses deterministic scenario labels. The analytics export action is deferred with reports. |
+| PLAN-07 | Planned | When the SQLite adapter and later sync land, rerun the planning tests on those adapters. Verify archived plans, contribution revisions, linked transfers and releases survive restart and sync conflicts without duplicating allocations or money movement. |
 
 ## Assisted input, notifications and connected services
 
